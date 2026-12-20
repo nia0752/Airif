@@ -1,6 +1,6 @@
 # Airif
 
-Chat AI dengan banyak model gratis. Backend: Netlify Function. API key hanya ada di Environment variables Netlify.
+Chat AI dengan banyak model gratis. Backend: Cloudflare Worker (`src/worker.js`). API key hanya ada di Variables and Secrets Cloudflare.
 
 ## Fitur
 
@@ -17,22 +17,21 @@ Chat AI dengan banyak model gratis. Backend: Netlify Function. API key hanya ada
 | `GEMINI_API_KEY` | Model Gemini (aistudio.google.com/apikey) |
 | `GROQ_API_KEY` | Llama dan GPT-OSS (console.groq.com/keys) |
 | `OPENROUTER_API_KEY` | OpenRouter Gratis (openrouter.ai/keys) |
-| `CLOUDFLARE_ACCOUNT_ID` dan `CLOUDFLARE_API_TOKEN` | Pembuat gambar (Cloudflare Workers AI, FLUX). Tanpa ini dipakai Pollinations dengan jeda 45 detik |
 | `IMAGE_DAILY_LIMIT` / `IMAGE_TOTAL_LIMIT` | Gambar per orang (bawaan 5) dan total (bawaan 60) per hari |
 | `OWNER_PHRASE` | Frasa rahasia: kalau diketik di chat, batas pemakaian hilang di perangkat itu |
 | `DAILY_LIMIT` | Pesan per orang per hari (bawaan 15) |
 | `TOTAL_LIMIT` | Pesan semua orang per hari (bawaan 100) |
 
-Isi minimal satu key model. Isi nilainya di kolom **Live app (Production)** dan centang **Contains secret values**.
+Isi minimal satu key model. Isi sebagai Secret di Cloudflare (Settings, Variables and Secrets).
 
 ## Menambah model
 
-Buka `netlify/functions/chat.js`, salin satu baris di daftar `MODELS`, lalu ubah `id`, `name`, `model`, dan `key`.
+Buka `src/worker.js`, salin satu baris di daftar `MODELS`, lalu ubah `id`, `name`, `model`, dan `key`.
 Tambahkan `vision: true` hanya kalau modelnya bisa membaca gambar.
 
 ## Deploy di Cloudflare (Workers + aset statis)
 
-File: `wrangler.jsonc`, `src/worker.js`. (Versi Netlify lama masih ada di `netlify/` dan `netlify.toml`.)
+File: `wrangler.jsonc`, `src/worker.js`.
 
 1. Buat KV: `npx wrangler kv namespace create USAGE`, lalu tulis `"id"` yang keluar ke `kv_namespaces` di `wrangler.jsonc`.
 2. (Tanpa R2) Mesin video ffmpeg-core.wasm dimuat dari CDN saat dipakai. Kalau mau dari situs sendiri: aktifkan R2, unggah file itu, dan pasang binding `FFMPEG` (sudah didukung di `src/worker.js`).

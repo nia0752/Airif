@@ -1,16 +1,15 @@
 {
   "private": true,
   "dependencies": {
-    "@ffmpeg/ffmpeg": "^0.12.10",
-    "@ffmpeg/core": "^0.12.6",
+    "@ffmpeg/ffmpeg": "0.12.15",
+    "@ffmpeg/core": "0.12.10",
     "jszip": "3.10.1",
     "pdfjs-dist": "3.11.174",
     "mammoth": "1.8.0",
     "xlsx": "0.18.5",
     "pptxgenjs": "3.12.0",
     "docx": "8.5.0",
-    "jspdf": "2.5.1",
-    "@netlify/blobs": "^8.1.0"
+    "jspdf": "2.5.1"
   },
   "scripts": {
     "build": "node scripts/copylibs.js"
