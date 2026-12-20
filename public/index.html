@@ -345,7 +345,7 @@ fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) =>
   if ('limit' in d) setQuota(d.used, d.limit);
   if (!models.length) {
     modelEl.innerHTML = '<option>Belum ada model</option>';
-    return addError('Belum ada API key yang dipasang di server. Tambahkan di Environment variables Netlify.');
+    return addError('Belum ada API key yang dipasang di server. Tambahkan di Variables and Secrets Cloudflare.');
   }
   modelEl.innerHTML = models.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
   const saved = store.get('airif-model');
