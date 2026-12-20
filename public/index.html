@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Fredoka:wght@400;500;600&family=Quicksand:wght@500;600;700&family=Nunito:wght@500;600;700&family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('gorif-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'malam':'zamrud')}catch(e){}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('airif-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'malam':'zamrud')}catch(e){}</script>
 <style>
 /* Tema: tiap tema cuma mengganti variabel warna */
 :root,[data-theme=zamrud]{
@@ -322,7 +322,7 @@ const HERO = { zamrud:'Mau tanya apa hari ini?', laut:'Ayo selam ke ide barumu',
 const theme = () => document.documentElement.dataset.theme || 'zamrud';
 function setTheme(t){
   document.documentElement.dataset.theme = t;
-  store.set('gorif-theme', t);
+  store.set('airif-theme', t);
   document.querySelectorAll('#themeMenu button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === t));
   const m = document.querySelector('meta[name=theme-color]');
   if (m) m.content = getComputedStyle(document.body).getPropertyValue('--surface').trim() || '#fff';
@@ -335,7 +335,7 @@ const store = {
 const currentModel = () => models.find((m) => m.id === modelEl.value);
 
 // ---------- Model & kuota ----------
-let ownerKey = store.get('gorif-owner') || '';
+let ownerKey = store.get('airif-owner') || '';
 const authHeaders = () => (ownerKey ? { 'x-owner': encodeURIComponent(ownerKey) } : {});
 
 fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) => {
@@ -348,7 +348,7 @@ fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) =>
     return addError('Belum ada API key yang dipasang di server. Tambahkan di Environment variables Netlify.');
   }
   modelEl.innerHTML = models.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
-  const saved = store.get('gorif-model');
+  const saved = store.get('airif-model');
   if (models.some((m) => m.id === saved)) modelEl.value = saved;
 }).catch(() => { modelEl.innerHTML = '<option>Offline</option>'; });
 
@@ -359,7 +359,7 @@ function setQuota(used, limit) {
   $('quota').textContent = limit === null ? base + ' Mode owner: tanpa batas.'
     : used == null ? base : `${base} Sisa ${Math.max(0, limit - used)} dari ${limit} pesan hari ini.`;
 }
-modelEl.onchange = () => store.set('gorif-model', modelEl.value);
+modelEl.onchange = () => store.set('airif-model', modelEl.value);
 
 // ---------- Tampilan pesan ----------
 function renderMarkdown(el, text) {
@@ -367,7 +367,7 @@ function renderMarkdown(el, text) {
   el.innerHTML = DOMPurify.sanitize(marked.parse(text, { breaks: true }));
   el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
   el.querySelectorAll('table').forEach((t) => { const w = document.createElement('div'); w.className = 'tbl'; t.replaceWith(w); w.appendChild(t); });
-  el.querySelectorAll('pre > code.language-gorif-file').forEach((code) => {
+  el.querySelectorAll('pre > code.language-airif-file').forEach((code) => {
     try { const card = specCard(JSON.parse(code.textContent)); code.parentElement.replaceWith(card); } catch { /* bukan JSON valid: tampil sebagai kode biasa */ }
   });
   el.querySelectorAll('pre').forEach((pre) => {
@@ -1271,7 +1271,7 @@ async function ask(text, { voice = false, accepted } = {}) {
     wait.remove();
     if ('limit' in data) setQuota(data.used, data.limit);
     if (!res.ok) { addError(data.error || 'Terjadi kesalahan.'); return null; }
-    if (data.unlocked) { ownerKey = text; store.set('gorif-owner', text); setQuota(null, null); addReply(data.reply); return null; }
+    if (data.unlocked) { ownerKey = text; store.set('airif-owner', text); setQuota(null, null); addReply(data.reply); return null; }
     addReply(data.reply);
     history.push({ role: 'user', text: prompt || '(lampiran)' }, { role: 'model', text: data.reply });
     return data.reply;

@@ -35,8 +35,8 @@ Tambahkan `vision: true` hanya kalau modelnya bisa membaca gambar.
 File: `wrangler.jsonc`, `src/worker.js`. (Versi Netlify lama masih ada di `netlify/` dan `netlify.toml`.)
 
 1. Buat KV: `npx wrangler kv namespace create USAGE`, lalu tulis `"id"` yang keluar ke `kv_namespaces` di `wrangler.jsonc`.
-2. Buat R2: `npx wrangler r2 bucket create gorif-assets`.
+2. Buat R2: `npx wrangler r2 bucket create airif-assets`.
 3. Unggah mesin video (sekali saja), file ada di `node_modules/@ffmpeg/core/dist/umd/` setelah `npm install`:
-   `npx wrangler r2 object put gorif-assets/ffmpeg-core.wasm --file node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm --content-type application/wasm --remote`
+   `npx wrangler r2 object put airif-assets/ffmpeg-core.wasm --file node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm --content-type application/wasm --remote`
 4. Di dashboard: Workers & Pages, Create, Import repo. Build command `npm run build`, deploy command `npx wrangler deploy`.
 5. Settings, Variables and Secrets: isi `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OWNER_PHRASE`, dan opsional `DAILY_LIMIT`, `TOTAL_LIMIT`, `IMAGE_DAILY_LIMIT`, `IMAGE_TOTAL_LIMIT`. Pembuat gambar memakai binding Workers AI, tidak perlu `CLOUDFLARE_API_TOKEN`.

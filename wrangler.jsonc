@@ -9,5 +9,5 @@
   },
   "ai": { "binding": "AI" },
   "kv_namespaces": [{ "binding": "USAGE" }],
-  "r2_buckets": [{ "binding": "FFMPEG", "bucket_name": "gorif-assets" }]
+  "r2_buckets": [{ "binding": "FFMPEG", "bucket_name": "airif-assets" }]
 }
