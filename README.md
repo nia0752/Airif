@@ -1,4 +1,4 @@
-# GoRif AI
+# Airif
 
 Chat AI dengan banyak model gratis. Backend: Netlify Function. API key hanya ada di Environment variables Netlify.
 
