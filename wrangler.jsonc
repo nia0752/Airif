@@ -5,9 +5,8 @@
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/ffmpeg/ffmpeg-core.wasm"]
+    "run_worker_first": ["/api/*"]
   },
   "ai": { "binding": "AI" },
-  "kv_namespaces": [{ "binding": "USAGE" }],
-  "r2_buckets": [{ "binding": "FFMPEG", "bucket_name": "airif-assets" }]
+  "kv_namespaces": [{ "binding": "USAGE" }]
 }
