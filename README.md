@@ -15,6 +15,7 @@ Chat AI dengan banyak model gratis. Backend: Cloudflare Worker (`src/worker.js`)
 | Nama | Fungsi |
 |---|---|
 | `GEMINI_API_KEY` | Model Gemini (aistudio.google.com/apikey) |
+| `GEMINI_KEYS` | Opsional: beberapa key Gemini dipisah koma, dipakai bergantian |
 | `GROQ_API_KEY` | Llama dan GPT-OSS (console.groq.com/keys) |
 | `OPENROUTER_API_KEY` | OpenRouter Gratis (openrouter.ai/keys) |
 | `IMAGE_DAILY_LIMIT` / `IMAGE_TOTAL_LIMIT` | Gambar per orang (bawaan 5) dan total (bawaan 60) per hari |

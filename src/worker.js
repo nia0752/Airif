@@ -41,7 +41,15 @@ const json = (statusCode, obj) => ({
 });
 
 let ENV = {};   // diisi tiap request dari env Worker
-const available = () => MODELS.filter((m) => ENV[m.key]);
+// Key Gemini: GEMINI_KEYS (daftar dipisah koma/baris, atau JSON array) dan/atau GEMINI_API_KEY. Dipakai bergantian; key yang kena limit istirahat sebentar.
+const geminiKeys = () => {
+  const raw = String(ENV.GEMINI_KEYS || '').trim(); let list = [];
+  try { const a = JSON.parse(raw); if (Array.isArray(a)) list = a.map(String); } catch { list = raw.split(/[\n,]+/); }
+  return [...new Set([...list, ENV.GEMINI_API_KEY].map((s) => String(s || '').trim()).filter(Boolean))];
+};
+const hasKey = (m) => (m.provider === 'gemini' ? geminiKeys().length > 0 : !!ENV[m.key]);
+const available = () => MODELS.filter(hasKey);
+const blockedKeys = new Map();   // key -> waktu boleh dipakai lagi (per isolate)
 
 // Penyimpanan hitungan pemakaian: Cloudflare KV (binding USAGE). Kunci kedaluwarsa sendiri setelah 2 hari.
 const openStore = () => {
@@ -74,7 +82,7 @@ const ipOf = (event) => {
 };
 const count = async (store, key) => (await store.get(key)) || 0;
 
-async function callGemini(m, key, history, prompt, images, system) {
+async function callGemini1(m, key, history, prompt, images, system) {
   const parts = [];
   if (prompt) parts.push({ text: prompt });
   for (const im of images) parts.push({ inline_data: { mime_type: im.mime, data: im.data } });
@@ -92,6 +100,21 @@ async function callGemini(m, key, history, prompt, images, system) {
   const data = await res.json();
   if (!res.ok) throw new Error(JSON.stringify(data));
   return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+}
+
+async function callGemini(m, _k, history, prompt, images, system) {
+  const ks = geminiKeys(), start = Math.floor(Math.random() * ks.length); let last = '';
+  for (let i = 0; i < ks.length; i++) {
+    const key = ks[(start + i) % ks.length];
+    if ((blockedKeys.get(key) || 0) > Date.now()) continue;
+    try { return await callGemini1(m, key, history, prompt, images, system); }
+    catch (e) {
+      const limit = /"code":\s*429|RESOURCE_EXHAUSTED/.test(e.message), bad = /"code":\s*(400|401|403)|API_KEY_INVALID|API key not valid/.test(e.message);
+      if (!limit && !bad) throw e;
+      blockedKeys.set(key, Date.now() + (limit ? 60000 : 300000)); last = e.message.slice(0, 120);
+    }
+  }
+  throw new Error(`Semua key Gemini sedang kena limit atau ditolak. ${last}`);
 }
 
 async function callOpenAI(m, key, history, prompt, images, system) {
@@ -117,7 +140,7 @@ async function callOpenAI(m, key, history, prompt, images, system) {
 
 // Prompt singkat -> prompt FLUX yang kaya. Gagal atau lambat (>5 dtk) = pakai prompt asli.
 async function enhance(prompt) {
-  const m = MODELS.find((x) => ENV[x.key] && x.id !== 'openrouter-free') || MODELS.find((x) => ENV[x.key]);
+  const m = MODELS.find((x) => hasKey(x) && x.id !== 'openrouter-free') || MODELS.find(hasKey);
   if (!m) return prompt;
   const sys = 'Ubah ide gambar pengguna menjadi satu prompt bahasa Inggris untuk model FLUX, 40-70 kata: subjek jelas, komposisi, pencahayaan, suasana, lensa/gaya (misal cinematic photography, sharp focus, rich detail), warna. Pertahankan maksud asli, jangan menambah teks di dalam gambar. Balas HANYA prompt-nya.';
   try {
