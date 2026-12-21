@@ -32,6 +32,13 @@ const PERSONAS = {
   ungu: 'Gaya bicara: misterius, elegan, futuristik, seperti AI sci-fi yang ramah dan to the point.',
 };
 const SYSTEM = 'Kamu adalah Airif, asisten cerdas, ramah, dan langsung pada intinya. Jawab dalam bahasa pengguna. Gunakan Markdown seperlunya. Aplikasi ini punya pembuat gambar: kalau pengguna minta dibuatkan gambar, arahkan dia menulis permintaan seperti "buatkan gambar kucing astronot", dan jangan pernah bilang kamu tidak bisa membuat gambar.' + FILE_RULES;
+// Mode alat dari menu + (Canvas, Musik, Deep research, Pelajaran terpadu)
+const TOOL_RULES = {
+  research: ' [MODE DEEP RESEARCH] Lakukan riset mendalam dan verifikasi fakta dengan pencarian web bila tersedia. Susun jawaban: (1) Ringkasan eksekutif, (2) Temuan utama beserta sumber, (3) Analisis, (4) Kesimpulan dan rekomendasi. Sebut tanggal atau sumber bila relevan.',
+  learn: ' [MODE PELAJARAN TERPADU] Ajar langkah demi langkah dengan struktur: (1) Konsep dasar dan alasan pentingnya, (2) Penjelasan detail dengan analogi, (3) Contoh konkret, (4) Latihan soal beserta pembahasan, (5) Ringkasan poin kunci. Bahasa mudah dipahami, dan cek pemahaman di akhir tiap bagian.',
+  canvas: ' [MODE CANVAS] Balas dengan satu blok kode lengkap dalam SATU pagar ``` (bukan blok airif-file). Kalau HTML/CSS/JS, buat yang langsung jalan di browser dalam satu file. Di luar blok cukup 1-2 kalimat pembuka.',
+  music: ' [MODE MUSIK] Kamu komposer. Balas HANYA dengan JSON sesuai format yang diminta, tanpa markdown atau teks lain.',
+};
 const VOICE_RULE = ' Ini percakapan suara: jawab singkat dan natural (1-3 kalimat), tanpa Markdown, tanpa daftar, tanpa emoji.';
 
 const json = (statusCode, obj) => ({
@@ -82,7 +89,7 @@ const ipOf = (event) => {
 };
 const count = async (store, key) => (await store.get(key)) || 0;
 
-async function callGemini1(m, key, history, prompt, images, system) {
+async function callGemini1(m, key, history, prompt, images, system, tools) {
   const parts = [];
   if (prompt) parts.push({ text: prompt });
   for (const im of images) parts.push({ inline_data: { mime_type: im.mime, data: im.data } });
@@ -91,6 +98,7 @@ async function callGemini1(m, key, history, prompt, images, system) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
+      ...(tools ? { tools } : {}),
       contents: [
         ...history.map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
         { role: 'user', parts },
@@ -102,12 +110,12 @@ async function callGemini1(m, key, history, prompt, images, system) {
   return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
 }
 
-async function callGemini(m, _k, history, prompt, images, system) {
+async function callGemini(m, _k, history, prompt, images, system, tools) {
   const ks = geminiKeys(), start = Math.floor(Math.random() * ks.length); let last = '';
   for (let i = 0; i < ks.length; i++) {
     const key = ks[(start + i) % ks.length];
     if ((blockedKeys.get(key) || 0) > Date.now()) continue;
-    try { return await callGemini1(m, key, history, prompt, images, system); }
+    try { return await callGemini1(m, key, history, prompt, images, system, tools); }
     catch (e) {
       const limit = /"code":\s*429|RESOURCE_EXHAUSTED/.test(e.message), bad = /"code":\s*(400|401|403)|API_KEY_INVALID|API key not valid/.test(e.message);
       if (!limit && !bad) throw e;
@@ -246,7 +254,7 @@ async function handler(event) {
 
   try {
     const call = m.provider === 'gemini' ? callGemini : callOpenAI;
-    const reply = await call(m, ENV[m.key], history, prompt || 'Jelaskan gambar ini.', images, SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : ''));
+    const reply = await call(m, ENV[m.key], history, prompt || 'Jelaskan gambar ini.', images, SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + (TOOL_RULES[body.tool] || ''), body.tool === 'research' && m.provider === 'gemini' ? [{ google_search: {} }] : undefined);
     if (!owner) {
       try {
         await store.setJSON(`${d}/${ip}`, used + 1);

@@ -252,6 +252,27 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 #talkEnd{border-radius:var(--r-btn)}
 @media (max-width:440px){.bname{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+
+/* ===== Alat: Canvas, musik ===== */
+#canvasPanel{position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);z-index:25;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;box-shadow:-12px 0 40px #0004;transform:translateX(100%);transition:transform .25s ease;visibility:hidden}
+#canvasPanel.open{transform:none;visibility:visible}
+.canvas-head{display:flex;align-items:center;gap:.4rem;padding:.65rem .75rem;border-bottom:1px solid var(--line);background:var(--sunken)}
+.canvas-head b{flex:1;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.canvas-head button,.canvas-tabs button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--r-btn);padding:.32rem .75rem;font-size:.78rem;font-weight:600;white-space:nowrap}
+.canvas-head button.primary,.tool-actions button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.canvas-tabs{display:flex;gap:.3rem;padding:.35rem .5rem;border-bottom:1px solid var(--line);background:var(--sunken)}
+.canvas-tabs button{border-color:transparent;background:none;color:var(--muted)}
+.canvas-tabs button.active{background:var(--surface);color:var(--accent);border-color:var(--line)}
+#canvasEditor{flex:1;border:none;resize:none;padding:1rem;font-family:ui-monospace,Consolas,monospace;font-size:.88rem;line-height:1.55;background:var(--code-bg);color:var(--code-text);outline:none;tab-size:2}
+#canvasFrame{flex:1;border:none;background:#fff;width:100%}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:.8rem;max-width:440px}
+.mcard .mtitle{font-weight:700;font-size:.95rem;display:block}
+.mcard .mmeta{color:var(--muted);font-size:.8rem;display:block;margin-bottom:.4rem}
+.mcard audio{width:100%;margin-top:.5rem;height:38px}
+.mcard .mwarn{color:var(--muted);font-size:.74rem;margin-top:.35rem}
+.tool-actions{display:flex;gap:.35rem;margin-top:.6rem;flex-wrap:wrap}
+.tool-actions button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--r-btn);padding:.35rem .85rem;font-size:.8rem;font-weight:600}
+@media (max-width:540px){#canvasPanel{width:100vw;border-left:none}}
 </style>
 </head>
 <body>
@@ -284,6 +305,10 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
     <button type="button" data-act="pdf">PDF ke Word<small>Ubah PDF jadi DOCX, struktur tetap rapi</small></button>
     <button type="button" data-act="aud">Bersihkan audio atau video<small>Hilangkan noise motor, angin, keramaian</small></button>
     <button type="button" data-act="gen">Buat gambar<small>Tulis deskripsi, AI menggambarkannya</small></button>
+    <button type="button" data-act="canvas">Canvas<small>Tulis dan edit kode atau teks panjang, bisa dipratinjau</small></button>
+    <button type="button" data-act="music">Buat musik<small>Komposisi dari deskripsi, bisa diunduh (WAV)</small></button>
+    <button type="button" data-act="research">Deep research<small>Riset mendalam dengan pencarian web</small></button>
+    <button type="button" data-act="learn">Pelajaran terpadu<small>Belajar langkah demi langkah dengan latihan</small></button>
     <button type="button" data-act="talk">Ngobrol suara<small>Bicara langsung dengan AI</small></button>
   </div>
   <div class="box">
@@ -306,6 +331,21 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
   <button type="button" id="talkEnd">Selesai</button>
 </div>
 
+<div id="canvasPanel" aria-hidden="true">
+  <div class="canvas-head">
+    <b id="canvasTitle">Canvas</b>
+    <button id="canvasCopy" type="button">Salin</button>
+    <button id="canvasDownload" type="button">Unduh</button>
+    <button id="canvasSend" type="button" class="primary">Kirim ke chat</button>
+    <button id="canvasClose" type="button" aria-label="Tutup">×</button>
+  </div>
+  <div class="canvas-tabs">
+    <button id="canvasEditTab" class="active" type="button">Kode</button>
+    <button id="canvasPreviewTab" type="button">Pratinjau</button>
+  </div>
+  <textarea id="canvasEditor" spellcheck="false" placeholder="Kode atau teks muncul di sini..."></textarea>
+  <iframe id="canvasFrame" sandbox="allow-scripts" hidden title="Pratinjau canvas"></iframe>
+</div>
 <script>
 const $ = (id) => document.getElementById(id);
 const list = $('list'), chatEl = $('chat'), promptEl = $('prompt'), sendBtn = $('send'), modelEl = $('model');
@@ -313,6 +353,20 @@ let history = [];     // teks saja (isi dokumen ikut, gambar tidak)
 let models = [];
 let pending = [];     // lampiran: {name, kind, status, images, text, thumb, dur}
 let genMode = false;
+// Alat dari menu +: [label, petunjuk di kolom ketik]
+const TOOLS = {
+  canvas: ['Canvas', 'Jelaskan kode atau teks yang mau dibuat di Canvas...'],
+  music: ['Buat musik', 'Deskripsikan musik yang mau dibuat...'],
+  research: ['Deep research', 'Topik yang mau diteliti secara mendalam...'],
+  learn: ['Pelajaran terpadu', 'Topik pelajaran yang mau dipelajari...'],
+};
+let toolMode = null;
+function setTool(t) {
+  toolMode = t;
+  if (t) genMode = false;
+  promptEl.placeholder = t ? TOOLS[t][1] : genMode ? 'Deskripsikan gambar yang mau dibuat...' : 'Tanya Airif...';
+  renderTray(); if (t) promptEl.focus();
+}
 let sending = false;
 let serverImg = false;   // true kalau Cloudflare terpasang di server
 
@@ -1175,6 +1229,7 @@ function chip(label, { thumb, busy, mode, onRemove }) {
 function renderTray() {
   const t = $('tray'); t.replaceChildren();
   if (genMode) t.append(chip('Mode buat gambar', { mode: true, onRemove: () => setGen(false) }));
+  if (toolMode) t.append(chip('Mode: ' + TOOLS[toolMode][0], { mode: true, onRemove: () => setTool(null) }));
   pending.forEach((p) => t.append(chip(p.name, { thumb: p.thumb, busy: p.status === 'busy', onRemove: () => { pending = pending.filter((x) => x !== p); renderTray(); } })));
   t.hidden = !t.children.length;
   sendBtn.disabled = sending || pending.some((p) => p.status === 'busy');
@@ -1190,7 +1245,8 @@ menu.querySelectorAll('button').forEach((b) => (b.onclick = () => {
   if (b.dataset.act === 'file') $('file').click();
   if (b.dataset.act === 'pdf') $('pdfIn').click();
   if (b.dataset.act === 'aud') $('audIn').click();
-  if (b.dataset.act === 'gen') setGen(true);
+  if (b.dataset.act === 'gen') { setTool(null); setGen(true); }
+  if (TOOLS[b.dataset.act]) setTool(b.dataset.act);
   if (b.dataset.act === 'talk') startTalk();
 }));
 $('file').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
@@ -1253,6 +1309,7 @@ async function genImage(prompt, fromChat) {
 
 // ---------- Kirim pesan ----------
 async function ask(text, { voice = false, accepted } = {}) {
+  const tool = voice ? null : toolMode;
   const items = pending.filter((p) => p.status === 'ok');
   const images = items.flatMap((p) => p.images);
   if (!text && !items.length) return null;
@@ -1264,7 +1321,8 @@ async function ask(text, { voice = false, accepted } = {}) {
     if (p.text) ctx += `[Isi file "${p.name}"]\n${p.text}\n[Akhir file]\n\n`;
   }
   const ask_ = text || (items.some((p) => p.text) ? 'Rangkum isi file ini.' : images.length ? 'Jelaskan isi lampiran ini.' : '');
-  const prompt = (ctx + ask_).trim();
+  let prompt = (ctx + ask_).trim();
+  if (tool === 'music' && ask_) prompt = `Buat spesifikasi musik sebagai JSON valid saja. Format: {"title":"judul singkat","mood":"happy|sad|epic|calm|dark|romantic","tempo":120,"key":"C|C#|D|D#|E|F|F#|G|G#|A|A#|B","duration":15,"style":"ambient|electronic|piano|orchestral","description":"deskripsi singkat"}\nPermintaan pengguna: ${ask_}`;
   if (prompt.length + images.reduce((n, i) => n + i.data.length, 0) > 4.8e6) { addError('Lampiran terlalu besar. Kurangi jumlah atau ukuran file.'); return null; }
 
   if (accepted) accepted();
@@ -1276,19 +1334,107 @@ async function ask(text, { voice = false, accepted } = {}) {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, persona: theme(), images: images.map(({ mime, data }) => ({ mime, data })) }),
+      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, persona: theme(), images: images.map(({ mime, data }) => ({ mime, data })), tool }),
     });
     const data = await res.json();
     wait.remove();
     if ('limit' in data) setQuota(data.used, data.limit);
     if (!res.ok) { addError(data.error || 'Terjadi kesalahan.'); return null; }
     if (data.unlocked) { ownerKey = text; store.set('airif-owner', text); setQuota(null, null); addReply(data.reply); return null; }
+    if (tool === 'music') {
+      let spec;
+      try { spec = JSON.parse((data.reply.match(/\{[\s\S]*\}/) || [''])[0]); } catch { /* ditangani di bawah */ }
+      if (!spec || typeof spec !== 'object') { addError('AI tidak mengembalikan spesifikasi musik yang valid. Coba lagi.'); return null; }
+      const card = musicCard(spec, await renderMusic(spec));
+      const row = addAI(card);
+      history.push({ role: 'user', text: `Buat musik: ${ask_}` }, { role: 'model', text: `[Musik dibuat] ${spec.title || ''}: ${spec.description || ''}` });
+      return spec.description || spec.title || 'musik';
+    }
+    if (tool === 'canvas') {
+      const m = data.reply.match(/```([\w+-]*)\n([\s\S]*?)```/), body = m ? m[2] : data.reply;
+      const ext = /^\s*<(!doctype|html)/i.test(body) ? 'html' : ({ javascript: 'js', python: 'py', typescript: 'ts', bash: 'sh', markdown: 'md' }[(m && m[1] || '').toLowerCase()] || (m && m[1]) || 'txt');
+      openCanvas(body, 'canvas.' + ext.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    }
     addReply(data.reply);
     history.push({ role: 'user', text: prompt || '(lampiran)' }, { role: 'model', text: data.reply });
     return data.reply;
   } catch {
     wait.remove(); addError('Koneksi terputus. Periksa internet lalu coba lagi.'); return null;
-  } finally { sending = false; renderTray(); }
+  } finally { sending = false; if (tool) setTool(null); else renderTray(); }
+}
+
+// ---------- Canvas ----------
+const canvasPanel = $('canvasPanel');
+let canvasName = 'canvas.txt';
+function openCanvas(content, name) {
+  canvasName = name || 'canvas.txt';
+  $('canvasTitle').textContent = canvasName;
+  $('canvasEditor').value = content || '';
+  canvasPanel.classList.add('open'); canvasPanel.setAttribute('aria-hidden', 'false');
+  showCanvasTab('edit');
+}
+const closeCanvas = () => { canvasPanel.classList.remove('open'); canvasPanel.setAttribute('aria-hidden', 'true'); };
+function showCanvasTab(which) {
+  const edit = which === 'edit';
+  $('canvasEditor').hidden = !edit; $('canvasFrame').hidden = edit;
+  $('canvasEditTab').classList.toggle('active', edit); $('canvasPreviewTab').classList.toggle('active', !edit);
+  if (edit) return;
+  const code = $('canvasEditor').value, web = /\.(html?|svg)$/i.test(canvasName) || /^\s*<(!doctype|html|svg)/i.test(code);
+  $('canvasFrame').srcdoc = web ? code : `<body style="font-family:monospace;padding:1.2rem"><pre style="white-space:pre-wrap;word-break:break-word">${code.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre></body>`;
+}
+$('canvasClose').onclick = closeCanvas;
+$('canvasEditTab').onclick = () => showCanvasTab('edit');
+$('canvasPreviewTab').onclick = () => showCanvasTab('preview');
+$('canvasCopy').onclick = () => navigator.clipboard.writeText($('canvasEditor').value).then(() => { $('canvasCopy').textContent = 'Tersalin'; setTimeout(() => ($('canvasCopy').textContent = 'Salin'), 1500); });
+$('canvasDownload').onclick = () => saveBlob(new Blob([$('canvasEditor').value], { type: 'text/plain;charset=utf-8' }), safeName(canvasName));
+$('canvasSend').onclick = () => {
+  const v = $('canvasEditor').value; if (!v.trim()) return;
+  closeCanvas();
+  promptEl.value = `Ini isi canvas "${canvasName}":\n\`\`\`\n${v}\n\`\`\`\n\n`; grow(); promptEl.focus();
+};
+
+// ---------- Musik: disintesis di browser (Web Audio), tanpa API tambahan ----------
+async function renderMusic(spec) {
+  const SR_ = 44100, tempo = Math.max(50, Math.min(200, +spec.tempo || 120)), duration = Math.max(6, Math.min(30, +spec.duration || 15));
+  const mood = spec.mood || 'happy', style = spec.style || 'ambient';
+  const oc = new OfflineAudioContext(2, Math.ceil(SR_ * duration), SR_);
+  const master = oc.createGain(); master.gain.value = 0.7; master.connect(oc.destination);
+  const minor = ['sad', 'dark', 'romantic'].includes(mood), scale = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  const root = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 }[spec.key] || 0;
+  const freq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const note = (type, f, t, dur, vol) => {   // satu nada dengan selubung volume
+    const o = oc.createOscillator(), g = oc.createGain(); o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+  };
+  const prog = minor ? [[0, 3, 7], [5, 8, 12], [7, 10, 14], [0, 3, 7]] : [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], cd = duration / prog.length;
+  prog.forEach((ch, i) => ch.forEach((s) => note(style === 'orchestral' ? 'sawtooth' : 'triangle', freq(48 + root + s), i * cd, cd, 0.08)));
+  const beat = 60 / tempo, steps = Math.floor(duration / beat); let deg = 3;
+  for (let i = 0; i < steps; i++) {
+    if (i % 2 === 0) note('sine', freq(36 + root), i * beat, beat * 2, 0.18);
+    if (Math.random() > 0.65) continue;
+    deg = Math.max(0, Math.min(13, deg + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2))));
+    note(style === 'electronic' ? 'square' : style === 'orchestral' ? 'sawtooth' : 'sine', freq(60 + root + scale[deg % 7] + 12 * Math.floor(deg / 7)), i * beat, beat * (Math.random() < 0.3 ? 2 : 1), 0.14);
+  }
+  return oc.startRendering();
+}
+function wavOf(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, dl = n * ch * 2, v = new DataView(new ArrayBuffer(44 + dl));
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + dl, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, dl, true);
+  const d = Array.from({ length: ch }, (_, c) => buf.getChannelData(c)); let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const s = Math.max(-1, Math.min(1, d[c][i])); v.setInt16(o, s < 0 ? s * 32768 : s * 32767, true); o += 2; }
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
+function musicCard(spec, buf) {
+  const wav = wavOf(buf), card = document.createElement('div'); card.className = 'mcard';
+  card.innerHTML = '<span class="mtitle"></span><span class="mmeta"></span><audio controls preload="metadata"></audio><div class="tool-actions"><button type="button" class="dl">Unduh WAV</button></div><p class="mwarn">Musik disintesis di browser: sederhana (akor, melodi, bass), bukan model musik generatif.</p>';
+  card.querySelector('.mtitle').textContent = String(spec.title || 'Komposisi').slice(0, 80);
+  card.querySelector('.mmeta').textContent = [spec.mood, (+spec.tempo || 120) + ' BPM', spec.key, spec.style].filter(Boolean).map((s) => String(s).slice(0, 20)).join(' · ');
+  card.querySelector('audio').src = URL.createObjectURL(wav);
+  card.querySelector('.dl').onclick = () => saveBlob(wav, safeName(spec.title || 'musik', 'wav'));
+  return card;
 }
 
 // ---------- Suara: dikte ----------
