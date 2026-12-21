@@ -1,16 +1,22 @@
 // Semua API key hanya dibaca di server, dari Variables Cloudflare.
 //
 // MENAMBAH MODEL: tambahkan satu baris di MODELS.
-//   provider 'gemini'  -> API Google Gemini
-//   provider 'openai'  -> API format OpenAI (Groq, OpenRouter, dll.), isi `url`
-//   key                -> nama Environment Variable yang menyimpan API key-nya
-//   vision: true       -> model boleh menerima gambar dan frame video
+//   provider 'gemini'      -> API Google Gemini
+//   provider 'openai'      -> API format OpenAI (Groq, OpenRouter, dll.), isi `url`
+//   provider 'chatgpt-web' -> Worker chatgpt2api-cf (URL di CHATGPT_WEB_URL, key opsional di CHATGPT_WEB_KEY)
+//   key                    -> nama Environment Variable yang menyimpan API key-nya
+//   vision: true           -> model boleh menerima gambar dan frame video
 // Model hanya muncul di aplikasi kalau key-nya sudah diisi.
 const MODELS = [
   { id: 'gemini', name: 'Gemini Flash Lite', provider: 'gemini', model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', vision: true },
   { id: 'groq-llama', name: 'Llama 3.3 70B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: 'GROQ_API_KEY' },
   { id: 'groq-gpt-oss', name: 'GPT-OSS 120B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY' },
   { id: 'openrouter-free', name: 'OpenRouter Gratis', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'OPENROUTER_API_KEY', vision: true },
+  { id: 'gpt-web-auto', name: 'ChatGPT (web, gratis)', provider: 'chatgpt-web', model: 'auto', key: 'CHATGPT_WEB_URL' },
+  { id: 'gpt-web-gpt-6', name: 'ChatGPT 6 (web)', provider: 'chatgpt-web', model: 'gpt-6', key: 'CHATGPT_WEB_URL' },
+  { id: 'gpt-web-gpt-6-mini', name: 'ChatGPT 6 mini (web)', provider: 'chatgpt-web', model: 'gpt-6-mini', key: 'CHATGPT_WEB_URL' },
+  { id: 'gpt-web-gpt-5-6', name: 'ChatGPT 5.6 (web)', provider: 'chatgpt-web', model: 'gpt-5-6', key: 'CHATGPT_WEB_URL' },
+  { id: 'gpt-web-gpt-5-6-mini', name: 'ChatGPT 5.6 mini (web)', provider: 'chatgpt-web', model: 'gpt-5-6-mini', key: 'CHATGPT_WEB_URL' },
 ];
 
 const FILE_RULES = ' Kalau pengguna minta dibuatkan file (PowerPoint/PPT, Word/DOCX, Excel/XLSX, file teks atau kode seperti txt, py, js, css, html, json, csv, md, atau ZIP), jangan pernah bilang kamu tidak bisa. Tulis satu kalimat pembuka, lalu satu blok kode berlabel airif-file berisi JSON valid. Walau permintaannya singkat, isi dengan lengkap, rapi, dan profesional (tambahkan struktur dan isi yang masuk akal sendiri). Bentuk JSON: '
@@ -146,13 +152,42 @@ async function callOpenAI(m, key, history, prompt, images, system) {
   return data.choices?.[0]?.message?.content || '';
 }
 
+async function callChatGPTWeb(m, _k, history, prompt, images, system) {
+  const base = (ENV.CHATGPT_WEB_URL || '').replace(/\/$/, '');
+  if (!base) throw new Error('CHATGPT_WEB_URL belum diset di Worker Secrets.');
+  const content = images.length
+    ? [{ type: 'text', text: prompt }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.data}` } }))]
+    : prompt;
+  const res = await fetch(`${base}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(ENV.CHATGPT_WEB_KEY ? { Authorization: `Bearer ${ENV.CHATGPT_WEB_KEY}` } : {}),
+    },
+    body: JSON.stringify({
+      model: m.model,
+      messages: [
+        { role: 'system', content: system },
+        ...history.map((h) => ({ role: h.role === 'model' ? 'assistant' : 'user', content: h.text })),
+        { role: 'user', content },
+      ],
+      stream: false,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error?.message || `ChatGPT web ${res.status}`);
+  const text = data?.choices?.[0]?.message?.content?.trim();
+  if (!text) throw new Error('ChatGPT web mengembalikan jawaban kosong.');
+  return text;
+}
+
 // Prompt singkat -> prompt FLUX yang kaya. Gagal atau lambat (>5 dtk) = pakai prompt asli.
 async function enhance(prompt) {
   const m = MODELS.find((x) => hasKey(x) && x.id !== 'openrouter-free') || MODELS.find(hasKey);
   if (!m) return prompt;
   const sys = 'Ubah ide gambar pengguna menjadi satu prompt bahasa Inggris untuk model FLUX, 40-70 kata: subjek jelas, komposisi, pencahayaan, suasana, lensa/gaya (misal cinematic photography, sharp focus, rich detail), warna. Pertahankan maksud asli, jangan menambah teks di dalam gambar. Balas HANYA prompt-nya.';
   try {
-    const call = m.provider === 'gemini' ? callGemini : callOpenAI;
+    const call = m.provider === 'gemini' ? callGemini : m.provider === 'chatgpt-web' ? callChatGPTWeb : callOpenAI;
     const out = await Promise.race([call(m, ENV[m.key], [], prompt, [], sys), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
     const t = String(out || '').replace(/^["'\s]+|["'\s]+$/g, '');
     return t.length > 10 && t.length < 900 ? t : prompt;
@@ -253,7 +288,7 @@ async function handler(event) {
   }
 
   try {
-    const call = m.provider === 'gemini' ? callGemini : callOpenAI;
+    const call = m.provider === 'gemini' ? callGemini : m.provider === 'chatgpt-web' ? callChatGPTWeb : callOpenAI;
     const reply = await call(m, ENV[m.key], history, prompt || 'Jelaskan gambar ini.', images, SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + (TOOL_RULES[body.tool] || ''), body.tool === 'research' && m.provider === 'gemini' ? [{ google_search: {} }] : undefined);
     if (!owner) {
       try {
