@@ -3,6 +3,7 @@
 // MENAMBAH MODEL: tambahkan satu baris di MODELS.
 //   provider 'gemini'      -> API Google Gemini
 //   provider 'openai'      -> API format OpenAI (Groq, OpenRouter, dll.), isi `url`
+//   provider 'anthropic'   -> API resmi Claude (berbayar per pemakaian), key di ANTHROPIC_API_KEY
 //   provider 'chatgpt-web' -> Worker chatgpt2api-cf (URL di CHATGPT_WEB_URL, key opsional di CHATGPT_WEB_KEY)
 //   key                    -> nama Environment Variable yang menyimpan API key-nya
 //   vision: true           -> model boleh menerima gambar dan frame video
@@ -12,6 +13,8 @@ const MODELS = [
   { id: 'groq-llama', name: 'Llama 3.3 70B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: 'GROQ_API_KEY' },
   { id: 'groq-gpt-oss', name: 'GPT-OSS 120B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY' },
   { id: 'openrouter-free', name: 'OpenRouter Gratis', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'OPENROUTER_API_KEY', vision: true },
+  { id: 'claude-haiku', name: 'Claude Haiku 5.5', provider: 'anthropic', model: 'claude-haiku-5-5', key: 'ANTHROPIC_API_KEY', vision: true },
+  { id: 'claude-sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', model: 'claude-sonnet-5-5', key: 'ANTHROPIC_API_KEY', vision: true },
   { id: 'gpt-web-auto', name: 'ChatGPT (web, gratis)', provider: 'chatgpt-web', model: 'auto', key: 'CHATGPT_WEB_URL' },
   { id: 'gpt-web-gpt-6', name: 'ChatGPT 6 (web)', provider: 'chatgpt-web', model: 'gpt-6', key: 'CHATGPT_WEB_URL' },
   { id: 'gpt-web-gpt-6-mini', name: 'ChatGPT 6 mini (web)', provider: 'chatgpt-web', model: 'gpt-6-mini', key: 'CHATGPT_WEB_URL' },
@@ -152,6 +155,21 @@ async function callOpenAI(m, key, history, prompt, images, system) {
   return data.choices?.[0]?.message?.content || '';
 }
 
+async function callAnthropic(m, key, history, prompt, images, system) {
+  const content = [...images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.data } })), { type: 'text', text: prompt }];
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({
+      model: m.model, max_tokens: 4096, system,
+      messages: [...history.map((h) => ({ role: h.role === 'model' ? 'assistant' : 'user', content: h.text })), { role: 'user', content }],
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Claude ${res.status}: ${data?.error?.message || 'gagal'}`);
+  return (data.content || []).map((b) => b.text || '').join('');
+}
+
 async function callChatGPTWeb(m, _k, history, prompt, images, system) {
   // Worker lain di akun yang sama tidak bisa dipanggil lewat alamat workers.dev (hasilnya 404): pakai service binding CHATGPT_PROXY.
   const base = (ENV.CHATGPT_WEB_URL || 'https://chatgpt2api-cf.internal').replace(/\/$/, '');
@@ -189,7 +207,7 @@ async function enhance(prompt) {
   if (!m) return prompt;
   const sys = 'Ubah ide gambar pengguna menjadi satu prompt bahasa Inggris untuk model FLUX, 40-70 kata: subjek jelas, komposisi, pencahayaan, suasana, lensa/gaya (misal cinematic photography, sharp focus, rich detail), warna. Pertahankan maksud asli, jangan menambah teks di dalam gambar. Balas HANYA prompt-nya.';
   try {
-    const call = m.provider === 'gemini' ? callGemini : m.provider === 'chatgpt-web' ? callChatGPTWeb : callOpenAI;
+    const call = ({ gemini: callGemini, 'chatgpt-web': callChatGPTWeb, anthropic: callAnthropic }[m.provider] || callOpenAI);
     const out = await Promise.race([call(m, ENV[m.key], [], prompt, [], sys), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
     const t = String(out || '').replace(/^["'\s]+|["'\s]+$/g, '');
     return t.length > 10 && t.length < 900 ? t : prompt;
@@ -290,7 +308,7 @@ async function handler(event) {
   }
 
   try {
-    const call = m.provider === 'gemini' ? callGemini : m.provider === 'chatgpt-web' ? callChatGPTWeb : callOpenAI;
+    const call = ({ gemini: callGemini, 'chatgpt-web': callChatGPTWeb, anthropic: callAnthropic }[m.provider] || callOpenAI);
     const reply = await call(m, ENV[m.key], history, prompt || 'Jelaskan gambar ini.', images, SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + (TOOL_RULES[body.tool] || ''), body.tool === 'research' && m.provider === 'gemini' ? [{ google_search: {} }] : undefined);
     if (!owner) {
       try {
