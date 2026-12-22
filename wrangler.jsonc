@@ -8,5 +8,6 @@
     "run_worker_first": ["/api/*"]
   },
   "ai": { "binding": "AI" },
+  "services": [{ "binding": "CHATGPT_PROXY", "service": "chatgpt2api-cf" }],
   "kv_namespaces": [{ "binding": "USAGE", "id": "d81105ac43934250b148c25378c006be" }]
 }

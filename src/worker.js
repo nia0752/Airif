@@ -60,7 +60,7 @@ const geminiKeys = () => {
   try { const a = JSON.parse(raw); if (Array.isArray(a)) list = a.map(String); } catch { list = raw.split(/[\n,]+/); }
   return [...new Set([...list, ENV.GEMINI_API_KEY].map((s) => String(s || '').trim()).filter(Boolean))];
 };
-const hasKey = (m) => (m.provider === 'gemini' ? geminiKeys().length > 0 : !!ENV[m.key]);
+const hasKey = (m) => (m.provider === 'gemini' ? geminiKeys().length > 0 : m.provider === 'chatgpt-web' ? !!(ENV.CHATGPT_WEB_URL || ENV.CHATGPT_PROXY) : !!ENV[m.key]);
 const available = () => MODELS.filter(hasKey);
 const blockedKeys = new Map();   // key -> waktu boleh dipakai lagi (per isolate)
 
@@ -153,12 +153,14 @@ async function callOpenAI(m, key, history, prompt, images, system) {
 }
 
 async function callChatGPTWeb(m, _k, history, prompt, images, system) {
-  const base = (ENV.CHATGPT_WEB_URL || '').replace(/\/$/, '');
-  if (!base) throw new Error('CHATGPT_WEB_URL belum diset di Worker Secrets.');
+  // Worker lain di akun yang sama tidak bisa dipanggil lewat alamat workers.dev (hasilnya 404): pakai service binding CHATGPT_PROXY.
+  const base = (ENV.CHATGPT_WEB_URL || 'https://chatgpt2api-cf.internal').replace(/\/$/, '');
+  if (!ENV.CHATGPT_PROXY && !ENV.CHATGPT_WEB_URL) throw new Error('CHATGPT_WEB_URL belum diset di Worker Secrets.');
+  const doFetch = ENV.CHATGPT_PROXY ? (u, o) => ENV.CHATGPT_PROXY.fetch(u, o) : fetch;
   const content = images.length
     ? [{ type: 'text', text: prompt }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.data}` } }))]
     : prompt;
-  const res = await fetch(`${base}/v1/chat/completions`, {
+  const res = await doFetch(`${base}/v1/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -174,8 +176,8 @@ async function callChatGPTWeb(m, _k, history, prompt, images, system) {
       stream: false,
     }),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || `ChatGPT web ${res.status}`);
+  const raw = await res.text(), data = (() => { try { return JSON.parse(raw); } catch { return {}; } })();
+  if (!res.ok) throw new Error(`ChatGPT web ${res.status}: ${data?.error?.message || raw.slice(0, 120)}`);
   const text = data?.choices?.[0]?.message?.content?.trim();
   if (!text) throw new Error('ChatGPT web mengembalikan jawaban kosong.');
   return text;
@@ -299,7 +301,7 @@ async function handler(event) {
     return json(200, { reply: reply || 'Maaf, tidak ada jawaban.', used: owner ? null : used + 1, limit: owner ? null : DAILY });
   } catch (e) {
     console.error(`${m.name} error:`, e.message);
-    return json(502, { error: `${m.name} sedang bermasalah. Kalau lampiranmu besar, coba yang lebih kecil atau pilih model lain.` });
+    return json(502, { error: `${m.name} sedang bermasalah (${String(e.message).replace(/\s+/g, ' ').slice(0, 140)}). Kalau lampiranmu besar, coba yang lebih kecil atau pilih model lain.` });
   }
 }
 
