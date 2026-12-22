@@ -12,6 +12,12 @@ const MODELS = [
   { id: 'groq-llama', name: 'Llama 3.3 70B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: 'GROQ_API_KEY' },
   { id: 'groq-gpt-oss', name: 'GPT-OSS 120B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY' },
   { id: 'openrouter-free', name: 'OpenRouter Gratis', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'OPENROUTER_API_KEY', vision: true },
+
+  // === 3 model baru ===
+  { id: 'or-intellect-4', name: 'INTELLECT-4 (OR free)', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'prime-intellect/intellect-4:free', key: 'OPENROUTER_API_KEY' },
+  { id: 'mistral-medium', name: 'Mistral Medium 3.5', provider: 'openai', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-medium-latest', key: 'MISTRAL_API_KEY', vision: true },
+  { id: 'samba-minimax', name: 'MiniMax M3.1 Flash (SambaNova)', provider: 'openai', url: 'https://api.sambanova.ai/v1/chat/completions', model: 'MiniMax-M3.1-Flash', key: 'SAMBANOVA_API_KEY' },
+
   { id: 'gpt-web-auto', name: 'ChatGPT (web, gratis)', provider: 'chatgpt-web', model: 'auto', key: 'CHATGPT_WEB_URL' },
   { id: 'gpt-web-gpt-6', name: 'ChatGPT 6 (web)', provider: 'chatgpt-web', model: 'gpt-6', key: 'CHATGPT_WEB_URL' },
   { id: 'gpt-web-gpt-6-mini', name: 'ChatGPT 6 mini (web)', provider: 'chatgpt-web', model: 'gpt-6-mini', key: 'CHATGPT_WEB_URL' },
