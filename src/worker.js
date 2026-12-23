@@ -70,6 +70,14 @@ const geminiKeys = () => {
   return [...new Set([...list, ENV.GEMINI_API_KEY].map((s) => String(s || '').trim()).filter(Boolean))];
 };
 const hasKey = (m) => (m.provider === 'gemini' ? geminiKeys().length > 0 : m.provider === 'chatgpt-web' ? !!(ENV.CHATGPT_WEB_URL || ENV.CHATGPT_PROXY) : !!ENV[m.key]);
+// Nama tampilan di pilihan model. Nama asli tetap muncul di pesan error supaya jelas model mana yang bermasalah.
+const ALIAS = {
+  gemini: 'Airif Riset', 'groq-gpt-oss-20b': 'Airif Kilat', 'groq-gpt-oss': 'Airif Nalar', 'openrouter-free': 'Airif Serbaguna',
+  'or-intellect-4': 'Airif Logika', 'zai-glm-4.7-flash': 'Airif Coding', 'zai-glm-4.6v-flash': 'Airif Visi', 'plugsky-micro': 'Airif Mini',
+  'mixlayer-qwen': 'Airif Ringan', 'pollinations-gpt-oss': 'Airif Santai', 'gpt-web-auto': 'Airif Chat', 'gpt-web-gpt-6': 'Airif Pro',
+  'gpt-web-gpt-6-mini': 'Airif Pro Cepat', 'gpt-web-gpt-5-6': 'Airif Analisa', 'gpt-web-gpt-5-6-mini': 'Airif Harian',
+};
+const label = (m) => (ALIAS[m.id] ? `${ALIAS[m.id]} (${m.name})` : m.name);
 const available = () => MODELS.filter(hasKey);
 const blockedKeys = new Map();   // key -> waktu boleh dipakai lagi (per isolate)
 
@@ -251,7 +259,7 @@ async function handler(event) {
   if (event.httpMethod === 'GET') {
     let used = null;
     if (!owner) { try { used = await count(openStore(), `${d}/${ip}`); } catch (e) { console.error(e.message); } }
-    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })), used, limit: owner ? null : DAILY, imageGen: !!ENV.AI, imageMissing: ENV.AI ? [] : ['binding AI'] });
+    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name: ALIAS[id] || name, vision: !!vision })), used, limit: owner ? null : DAILY, imageGen: !!ENV.AI, imageMissing: ENV.AI ? [] : ['binding AI'] });
   }
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method tidak diizinkan.' });
 
@@ -273,7 +281,7 @@ async function handler(event) {
   const prompt = String(body.prompt || '').slice(0, 100000);
   if (!prompt && !images.length) return json(400, { error: 'Pesan kosong.' });
   if (images.length) {
-    if (!m.vision) return json(400, { error: `${m.name} belum bisa membaca gambar atau video. Pilih model lain.` });
+    if (!m.vision) return json(400, { error: `${label(m)} belum bisa membaca gambar atau video. Pilih model lain.` });
     const bad = images.length > 10 || images.some((im) => !(im && /^image\/(jpeg|png|webp)$/.test(im.mime) && typeof im.data === 'string' && im.data.length < 2e6));
     if (bad) return json(400, { error: 'Gambar tidak valid atau terlalu besar (maksimal 10 gambar).' });
   }
@@ -319,7 +327,7 @@ async function handler(event) {
       : /429|rate.?limit|quota|exhausted/i.test(why) ? 'Kena batas pemakaian, coba lagi sebentar atau pilih model lain.'
       : /does not exist|not found|404/i.test(why) ? 'Model ini mungkin sudah dicabut oleh penyedianya.'
       : 'Kalau lampiranmu besar, coba yang lebih kecil atau pilih model lain.';
-    return json(502, { error: `${m.name} sedang bermasalah (${why}). ${hint}` });
+    return json(502, { error: `${label(m)} sedang bermasalah (${why}). ${hint}` });
   }
 }
 
