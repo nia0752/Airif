@@ -15,8 +15,12 @@ const MODELS = [
 
   // === 3 model baru ===
   { id: 'or-intellect-4', name: 'INTELLECT-4 (OR free)', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'prime-intellect/intellect-4:free', key: 'OPENROUTER_API_KEY' },
-  { id: 'mistral-medium', name: 'Mistral Medium 3.5', provider: 'openai', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-medium-latest', key: 'MISTRAL_API_KEY', vision: true },
 
+  { id: 'zai-glm-4.7-flash', name: 'GLM-4.7 Flash (Z.ai)', provider: 'openai', url: 'https://api.z.ai/api/paas/v4/chat/completions', model: 'glm-4.7-flash', key: 'ZAI_API_KEY' },
+  { id: 'zai-glm-4.6v-flash', name: 'GLM-4.6V Flash (Z.ai)', provider: 'openai', url: 'https://api.z.ai/api/paas/v4/chat/completions', model: 'glm-4.6v-flash', key: 'ZAI_API_KEY', vision: true },
+  { id: 'plugsky-micro', name: 'Plugsky Micro', provider: 'openai', url: 'https://api.plugsky.com/v1/chat/completions', model: 'plugsky-micro', key: 'PLUGSKY_API_KEY' },
+  { id: 'mixlayer-qwen', name: 'Qwen3.5 4B (Mixlayer)', provider: 'openai', url: 'https://models.mixlayer.ai/v1/chat/completions', model: 'qwen/qwen3.5-4b-free', key: 'MIXLAYER_API_KEY' },
+  { id: 'pollinations-gpt-oss', name: 'GPT-OSS 20B (Pollinations)', provider: 'openai', url: 'https://gen.pollinations.ai/v1/chat/completions', model: 'openai/gpt-oss-20b', key: 'POLLINATIONS_AI_API_KEY' },
   { id: 'gpt-web-auto', name: 'ChatGPT (web, gratis)', provider: 'chatgpt-web', model: 'auto', key: 'CHATGPT_WEB_URL' },
   { id: 'gpt-web-gpt-6', name: 'ChatGPT 6 (web)', provider: 'chatgpt-web', model: 'gpt-6', key: 'CHATGPT_WEB_URL' },
   { id: 'gpt-web-gpt-6-mini', name: 'ChatGPT 6 mini (web)', provider: 'chatgpt-web', model: 'gpt-6-mini', key: 'CHATGPT_WEB_URL' },
