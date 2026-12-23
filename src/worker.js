@@ -9,14 +9,13 @@
 // Model hanya muncul di aplikasi kalau key-nya sudah diisi.
 const MODELS = [
   { id: 'gemini', name: 'Gemini Flash Lite', provider: 'gemini', model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', vision: true },
-  { id: 'groq-llama', name: 'Llama 3.3 70B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: 'GROQ_API_KEY' },
+  { id: 'groq-qwen', name: 'Qwen 3.6 27B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'qwen/qwen3.6-27b', key: 'GROQ_API_KEY' },
   { id: 'groq-gpt-oss', name: 'GPT-OSS 120B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY' },
   { id: 'openrouter-free', name: 'OpenRouter Gratis', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'OPENROUTER_API_KEY', vision: true },
 
   // === 3 model baru ===
   { id: 'or-intellect-4', name: 'INTELLECT-4 (OR free)', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'prime-intellect/intellect-4:free', key: 'OPENROUTER_API_KEY' },
   { id: 'mistral-medium', name: 'Mistral Medium 3.5', provider: 'openai', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-medium-latest', key: 'MISTRAL_API_KEY', vision: true },
-  { id: 'samba-minimax', name: 'MiniMax M3.1 Flash (SambaNova)', provider: 'openai', url: 'https://api.sambanova.ai/v1/chat/completions', model: 'MiniMax-M3.1-Flash', key: 'SAMBANOVA_API_KEY' },
 
   { id: 'gpt-web-auto', name: 'ChatGPT (web, gratis)', provider: 'chatgpt-web', model: 'auto', key: 'CHATGPT_WEB_URL' },
   { id: 'gpt-web-gpt-6', name: 'ChatGPT 6 (web)', provider: 'chatgpt-web', model: 'gpt-6', key: 'CHATGPT_WEB_URL' },
@@ -153,8 +152,12 @@ async function callOpenAI(m, key, history, prompt, images, system) {
       ],
     }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(JSON.stringify(data));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    // Model gratis OpenRouter sering kena limit atau dicabut: coba router gratis sebagai cadangan
+    if ((res.status === 429 || res.status === 404) && /openrouter/.test(m.url) && m.model.endsWith(':free')) return callOpenAI({ ...m, model: 'openrouter/free' }, key, history, prompt, images, system);
+    throw new Error(`${res.status}: ${String(data?.error?.message || data?.message || JSON.stringify(data)).slice(0, 200)}`);
+  }
   return data.choices?.[0]?.message?.content || '';
 }
 
@@ -307,7 +310,12 @@ async function handler(event) {
     return json(200, { reply: reply || 'Maaf, tidak ada jawaban.', used: owner ? null : used + 1, limit: owner ? null : DAILY });
   } catch (e) {
     console.error(`${m.name} error:`, e.message);
-    return json(502, { error: `${m.name} sedang bermasalah (${String(e.message).replace(/\s+/g, ' ').slice(0, 140)}). Kalau lampiranmu besar, coba yang lebih kecil atau pilih model lain.` });
+    const why = String(e.message).replace(/\s+/g, ' ').slice(0, 140);
+    const hint = /billing|subscription|payment|balance|credit|insufficient/i.test(why) ? 'Layanan ini butuh paket atau saldo di akunnya.'
+      : /429|rate.?limit|quota|exhausted/i.test(why) ? 'Kena batas pemakaian, coba lagi sebentar atau pilih model lain.'
+      : /does not exist|not found|404/i.test(why) ? 'Model ini mungkin sudah dicabut oleh penyedianya.'
+      : 'Kalau lampiranmu besar, coba yang lebih kecil atau pilih model lain.';
+    return json(502, { error: `${m.name} sedang bermasalah (${why}). ${hint}` });
   }
 }
 
