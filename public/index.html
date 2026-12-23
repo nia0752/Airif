@@ -67,7 +67,15 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 .body{min-width:0;flex:1}
 .error .body{color:var(--danger)}
 .actions{display:flex;gap:.25rem;margin-top:.35rem}
+.uacts{display:flex;gap:.25rem;margin-top:.25rem;justify-content:flex-end;align-items:center}
+.uacts span{color:var(--muted);font-size:.8rem}
+.col{display:flex;flex-direction:column;align-items:flex-end;max-width:85%}
+.col .bubble{max-width:100%}
+.editbox{width:100%;min-height:4.5rem;font:inherit;background:var(--bg,#fff);color:var(--text);border:1px solid var(--muted);border-radius:12px;padding:.5rem .7rem;resize:vertical}
 .actions button,.actions a{background:none;border:none;color:var(--muted);font-size:.8rem;padding:.2rem .5rem;border-radius:6px;text-decoration:none}
+.uacts button{background:none;border:none;color:var(--muted);font-size:.8rem;padding:.2rem .5rem;border-radius:6px}
+.uacts button:hover:not(:disabled){background:var(--sunken);color:var(--text)}
+.uacts button:disabled{opacity:.35}
 .actions button:hover,.actions a:hover{background:var(--sunken);color:var(--text)}
 .gen img{display:block;max-width:min(100%,420px);border-radius:14px;background:var(--sunken)}
 
@@ -374,13 +382,14 @@ let models = [];
 let pending = [];     // lampiran: {name, kind, status, images, text, thumb, dur}
 let genMode = false;
 // ---------- Riwayat chat: disimpan di localStorage perangkat ini ----------
+let versions = {};   // versi hasil edit per giliran: {k: {tails:[{h,s,v}], cur}}
 let chatId = null, chatTitle = '', shows = [];   // shows = teks pesan pengguna yang ditampilkan, sejajar dengan history
 const chats = () => { try { return JSON.parse(store.get('airif-chats') || '[]'); } catch { return []; } };
 function saveChat() {
   if (!history.length) return;
   chatId ||= Date.now().toString(36);
   chatTitle ||= String(shows[0] || 'Chat').replace(/\s+/g, ' ').slice(0, 60);
-  let all = [{ id: chatId, title: chatTitle, t: Date.now(), h: history.slice(-60), s: shows.slice(-30) }, ...chats().filter((c) => c.id !== chatId)].slice(0, 30);
+  let all = [{ id: chatId, title: chatTitle, t: Date.now(), h: history.slice(-60), s: shows.slice(-30), v: shows.length > 30 ? {} : versions }, ...chats().filter((c) => c.id !== chatId)].slice(0, 30);
   while (JSON.stringify(all).length > 2.5e6 && all.length > 1) all.pop();   // jaga di bawah batas penyimpanan browser
   store.set('airif-chats', JSON.stringify(all));
 }
@@ -464,9 +473,10 @@ const scrollDown = () => { chatEl.scrollTop = chatEl.scrollHeight; };
 const hideEmpty = () => { const e = $('empty'); if (e) e.remove(); };
 const plain = (t) => t.replace(/```[\s\S]*?```/g, ' kode ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_#>`~|]/g, '');
 
-function addUser(text, thumbs = [], files = []) {
+function addUser(text, thumbs = [], files = [], k = shows.length) {
   hideEmpty();
-  const row = document.createElement('div'); row.className = 'row user';
+  const row = document.createElement('div'); row.className = 'row user'; row.dataset.k = k;
+  const col = document.createElement('div'); col.className = 'col';
   const b = document.createElement('div'); b.className = 'bubble';
   if (thumbs.length) {
     const t = document.createElement('div'); t.className = 'thumbs';
@@ -479,7 +489,7 @@ function addUser(text, thumbs = [], files = []) {
     b.appendChild(f);
   }
   if (text) b.appendChild(document.createTextNode(text));
-  row.appendChild(b); list.appendChild(row); scrollDown();
+  col.appendChild(b); row.appendChild(col); list.appendChild(row); scrollDown();
 }
 
 function addAI(inner, cls = '') {
@@ -1336,8 +1346,8 @@ async function genImage(prompt, fromChat) {
 }
 
 // ---------- Kirim pesan ----------
-async function ask(text, { voice = false, accepted } = {}) {
-  const tool = voice ? null : toolMode;
+async function ask(text, { voice = false, accepted, prefix = '', noTool = false } = {}) {
+  const tool = voice || noTool ? null : toolMode;
   const items = pending.filter((p) => p.status === 'ok');
   const images = items.flatMap((p) => p.images);
   if (!text && !items.length) return null;
@@ -1349,7 +1359,7 @@ async function ask(text, { voice = false, accepted } = {}) {
     if (p.text) ctx += `[Isi file "${p.name}"]\n${p.text}\n[Akhir file]\n\n`;
   }
   const ask_ = text || (items.some((p) => p.text) ? 'Rangkum isi file ini.' : images.length ? 'Jelaskan isi lampiran ini.' : '');
-  let prompt = (ctx + ask_).trim();
+  let prompt = (prefix + ctx + ask_).trim();
   if (tool === 'music' && ask_) prompt = `Buat spesifikasi musik sebagai JSON valid saja. Format: {"title":"judul singkat","mood":"happy|sad|epic|calm|dark|romantic","tempo":120,"key":"C|C#|D|D#|E|F|F#|G|G#|A|A#|B","duration":15,"style":"ambient|electronic|piano|orchestral","description":"deskripsi singkat"}\nPermintaan pengguna: ${ask_}`;
   if (prompt.length + images.reduce((n, i) => n + i.data.length, 0) > 4.8e6) { addError('Lampiran terlalu besar. Kurangi jumlah atau ukuran file.'); return null; }
 
@@ -1388,7 +1398,77 @@ async function ask(text, { voice = false, accepted } = {}) {
     return data.reply;
   } catch {
     wait.remove(); addError('Koneksi terputus. Periksa internet lalu coba lagi.'); return null;
-  } finally { sending = false; if (tool) setTool(null); else renderTray(); }
+  } finally { sending = false; if (tool) setTool(null); else renderTray(); refreshActions(); }
+}
+
+// ---------- Salin, edit, versi, dan buat ulang pesan ----------
+const tailOf = (k) => {   // ambil bagian percakapan mulai giliran k (termasuk versi giliran sesudahnya)
+  const v = {}; for (const key of Object.keys(versions)) if (+key > k) { v[key] = versions[key]; }
+  return { h: history.slice(2 * k), s: shows.slice(k), v };
+};
+function loadTail(k, t) {
+  for (const key of Object.keys(versions)) if (+key > k) delete versions[key];
+  history = history.slice(0, 2 * k).concat(t.h); shows = shows.slice(0, k).concat(t.s); Object.assign(versions, t.v || {});
+}
+function rerender() {
+  list.replaceChildren(); let k = 0;
+  for (const m of history) { if (m.role === 'user') addUser(shows[k] || '', [], [], k++); else addReply(m.text); }
+  refreshActions(); scrollDown();
+}
+function switchVersion(k, dir) {
+  const V = versions[k]; if (!V || sending) return;
+  const n = V.cur + dir; if (n < 0 || n >= V.tails.length) return;
+  V.tails[V.cur] = tailOf(k); V.cur = n;
+  const t = V.tails[n]; V.tails[n] = null; loadTail(k, t); saveChat(); rerender();
+}
+const fileCtx = (k) => { const old = (history[2 * k] || {}).text || '', s = shows[k] || ''; return s && old.endsWith(s) ? old.slice(0, old.length - s.length) : ''; };
+function startEdit(k, row) {
+  if (sending) return;
+  const col = row.querySelector('.col'), bubble = col.querySelector('.bubble'), acts = col.querySelector('.uacts');
+  bubble.hidden = true; acts.hidden = true;
+  const ta = document.createElement('textarea'); ta.className = 'editbox'; ta.value = shows[k] || '';
+  const bar = document.createElement('div'); bar.className = 'uacts';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Batal';
+  const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Kirim ulang';
+  const done = () => { ta.remove(); bar.remove(); bubble.hidden = false; acts.hidden = false; };
+  cancel.onclick = done;
+  ok.onclick = async () => {
+    const text = ta.value.trim(); if (!text || sending) return;
+    const prefix = fileCtx(k), V = versions[k] || (versions[k] = { tails: [null], cur: 0 });
+    V.tails[V.cur] = tailOf(k); V.tails.push(null); V.cur = V.tails.length - 1;
+    loadTail(k, { h: [], s: [], v: {} }); rerender();
+    await ask(text, { prefix, noTool: true });
+    if (shows.length <= k) { // gagal: kembalikan versi lama
+      const old = V.tails[V.cur - 1]; V.tails.pop(); V.cur -= 1; V.tails[V.cur] = null; loadTail(k, old); if (V.tails.length === 1) delete versions[k]; rerender();
+    } else saveChat();
+  };
+  bar.append(cancel, ok); col.append(ta, bar); ta.focus();
+}
+async function regen() {
+  if (sending || !shows.length) return;
+  const k = shows.length - 1, text = shows[k], prefix = fileCtx(k);
+  loadTail(k, { h: [], s: [], v: {} }); rerender();
+  const ok = await ask(text, { prefix, noTool: true });
+  if (ok == null && shows.length <= k) { addError('Gagal membuat ulang jawaban. Coba lagi nanti.'); }
+}
+function refreshActions() {
+  list.querySelectorAll('.row.user').forEach((row) => {
+    const k = +row.dataset.k, col = row.querySelector('.col'); col.querySelector('.uacts')?.remove();
+    const real = k < shows.length && history.length === 2 * shows.length, acts = document.createElement('div'); acts.className = 'uacts';
+    const btn = (label, fn, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.disabled = !!dis; b.onclick = fn; return b; };
+    const V = real && versions[k];
+    if (V && V.tails.length > 1) acts.append(btn('‹', () => switchVersion(k, -1), V.cur === 0), Object.assign(document.createElement('span'), { textContent: `${V.cur + 1}/${V.tails.length}` }), btn('›', () => switchVersion(k, 1), V.cur === V.tails.length - 1));
+    const salin = btn('Salin', () => navigator.clipboard.writeText(shows[k] || row.querySelector('.bubble').innerText).then(() => { salin.textContent = 'Tersalin'; setTimeout(() => (salin.textContent = 'Salin'), 1500); }));
+    acts.append(salin);
+    if (real) acts.append(btn('Edit', () => startEdit(k, row)));
+    col.appendChild(acts);
+  });
+  list.querySelectorAll('.regen').forEach((b) => b.remove());
+  const last = list.lastElementChild;
+  if (last && last.classList.contains('ai') && !last.classList.contains('error') && last.querySelector('.actions') && history.length === 2 * shows.length && shows.length) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'regen'; b.textContent = 'Buat ulang'; b.onclick = regen;
+    last.querySelector('.actions').appendChild(b);
+  }
 }
 
 // ---------- Panel riwayat ----------
@@ -1410,10 +1490,10 @@ function renderHist() {
 function openChat(id) {
   const c = chats().find((x) => x.id === id);
   if (!c || sending) return;
-  list.replaceChildren(); history = c.h.slice(); shows = c.s.slice(); chatId = c.id; chatTitle = c.title;
+  list.replaceChildren(); history = c.h.slice(); shows = c.s.slice(); versions = c.v || {}; chatId = c.id; chatTitle = c.title;
   let k = 0;
-  for (const m of history) { if (m.role === 'user') addUser(shows[k++] || ''); else addReply(m.text); }
-  histPanel.hidden = true; scrollDown();
+  for (const m of history) { if (m.role === 'user') addUser(shows[k] || '', [], [], k++); else addReply(m.text); }
+  refreshActions(); histPanel.hidden = true; scrollDown();
 }
 $('histBtn').onclick = () => { renderHist(); histPanel.hidden = !histPanel.hidden; };
 $('histClose').onclick = () => { histPanel.hidden = true; };

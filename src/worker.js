@@ -28,7 +28,7 @@ const MODELS = [
   { id: 'gpt-web-gpt-5-6-mini', name: 'ChatGPT 5.6 mini (web)', provider: 'chatgpt-web', model: 'gpt-5-6-mini', key: 'CHATGPT_WEB_URL' },
 ];
 
-const FILE_RULES = ' Kalau pengguna minta dibuatkan file (PowerPoint/PPT, Word/DOCX, Excel/XLSX, file teks atau kode seperti txt, py, js, css, html, json, csv, md, atau ZIP), jangan pernah bilang kamu tidak bisa. Tulis satu kalimat pembuka, lalu satu blok kode berlabel airif-file berisi JSON valid. Walau permintaannya singkat, isi dengan lengkap, rapi, dan profesional (tambahkan struktur dan isi yang masuk akal sendiri). Bentuk JSON: '
+const FILE_RULES = ' PENTING: blok airif-file HANYA dipakai kalau pengguna jelas-jelas meminta dibuatkan file. Untuk sapaan, perkenalan, pertanyaan, atau obrolan biasa, jawab dengan teks biasa dan jangan pernah memakai blok airif-file. Kalau pengguna minta dibuatkan file (PowerPoint/PPT, Word/DOCX, Excel/XLSX, file teks atau kode seperti txt, py, js, css, html, json, csv, md, atau ZIP), jangan pernah bilang kamu tidak bisa. Tulis satu kalimat pembuka, lalu satu blok kode berlabel airif-file berisi JSON valid. Walau permintaannya singkat, isi dengan lengkap, rapi, dan profesional (tambahkan struktur dan isi yang masuk akal sendiri). Bentuk JSON: '
   + '{"type":"pptx","name":"judul","slides":[{"title":"...","subtitle":"hanya slide pertama"},{"title":"...","bullets":["maks 5 poin singkat"],"notes":"..."}]} (6-10 slide); '
   + '{"type":"docx","name":"judul","blocks":[{"h":1,"text":"..."},{"p":"..."},{"ul":["..."]},{"ol":["..."]},{"table":[["Kolom A","Kolom B"],["isi","isi"]]}]}; '
   + '{"type":"xlsx","name":"judul","sheets":[{"name":"Sheet1","rows":[["header"],["data"]]}]} (baris pertama header; rumus ditulis teks berawalan =, misal "=SUM(B2:B9)"); '
