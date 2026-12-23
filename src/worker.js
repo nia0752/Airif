@@ -9,7 +9,7 @@
 // Model hanya muncul di aplikasi kalau key-nya sudah diisi.
 const MODELS = [
   { id: 'gemini', name: 'Gemini Flash Lite', provider: 'gemini', model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', vision: true },
-  { id: 'groq-qwen', name: 'Qwen 3.6 27B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'qwen/qwen3.6-27b', key: 'GROQ_API_KEY' },
+  { id: 'groq-gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b', key: 'GROQ_API_KEY' },
   { id: 'groq-gpt-oss', name: 'GPT-OSS 120B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY' },
   { id: 'openrouter-free', name: 'OpenRouter Gratis', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'OPENROUTER_API_KEY', vision: true },
 
