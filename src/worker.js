@@ -78,8 +78,8 @@ let OWNER, DAILY, TOTAL, IMG_DAILY, IMG_TOTAL;
 const init = (env) => {
   ENV = env;
   OWNER = env.OWNER_PHRASE || '';            // frasa unlock owner
-  DAILY = Number(env.DAILY_LIMIT) || 30;     // pesan per orang per 3 jam
-  TOTAL = Number(env.TOTAL_LIMIT) || 400;    // pesan semua orang per 3 jam
+  DAILY = Number(env.DAILY_LIMIT) || 30;     // pesan per orang per 4 jam
+  TOTAL = Number(env.TOTAL_LIMIT) || 400;    // pesan semua orang per 4 jam
   IMG_DAILY = Number(env.IMAGE_DAILY_LIMIT) || 5;    // gambar per orang per hari
   IMG_TOTAL = Number(env.IMAGE_TOTAL_LIMIT) || 60;   // gambar semua orang per hari
 };
@@ -92,7 +92,7 @@ const isOwner = (event) => {
   try { return same(decodeURIComponent((event.headers || {})['x-owner'] || ''), OWNER); } catch { return false; }
 };
 
-const day = () => 'w' + Math.floor(Date.now() / (3 * 3600e3)); // jatah di-reset tiap 3 jam
+const day = () => 'w' + Math.floor(Date.now() / (4 * 3600e3)); // jatah di-reset tiap 4 jam
 // shortcut: orang dikenali dari IP, IP seluler bisa berganti dan satu WiFi berbagi jatah; upgrade ke login kalau perlu
 const ipOf = (event) => {
   const h = event.headers || {};
@@ -213,7 +213,7 @@ async function makeImage(prompt, owner, ip, d) {
     try {
       store = openStore();
       used = await count(store, `${d}/img/${ip}`);
-      if (used >= IMG_DAILY) return json(429, { error: `Jatah ${IMG_DAILY} gambar sudah habis. Jatah di-reset tiap 3 jam.` });
+      if (used >= IMG_DAILY) return json(429, { error: `Jatah ${IMG_DAILY} gambar sudah habis. Jatah di-reset tiap 4 jam.` });
       if ((await count(store, `${d}/img/_all`)) >= IMG_TOTAL) return json(429, { error: 'Kuota gambar aplikasi sedang penuh. Coba lagi dalam beberapa jam.' });
     } catch (e) {
       console.error('limit gambar:', e.message);
@@ -290,7 +290,7 @@ async function handler(event) {
     try {
       store = openStore();
       used = await count(store, `${d}/${ip}`);
-      if (used >= DAILY) return json(429, { error: `Jatah ${DAILY} pesan sudah habis. Jatah di-reset tiap 3 jam, coba lagi nanti.`, used, limit: DAILY });
+      if (used >= DAILY) return json(429, { error: `Jatah ${DAILY} pesan sudah habis. Jatah di-reset tiap 4 jam, coba lagi nanti.`, used, limit: DAILY });
       if ((await count(store, `${d}/_all`)) >= TOTAL) return json(429, { error: 'Kuota aplikasi sedang penuh. Coba lagi dalam beberapa jam.' });
     } catch (e) {
       console.error('limit error:', e.message);

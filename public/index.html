@@ -1322,7 +1322,7 @@ async function genImage(prompt, fromChat) {
       const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ imageGen: true, prompt }) });
       const d = await res.json();
       if (!res.ok) return fail(d.error || 'Pembuat gambar sedang bermasalah.');
-      show(d.image, 'Simpan gambar', d.left == null ? '' : `Sisa ${d.left} gambar (reset tiap 3 jam)`, d.better);
+      show(d.image, 'Simpan gambar', d.left == null ? '' : `Sisa ${d.left} gambar (reset tiap 4 jam)`, d.better);
     } catch { fail('Koneksi terputus. Periksa internet lalu coba lagi.'); }
     return;
   }
