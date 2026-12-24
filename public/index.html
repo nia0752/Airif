@@ -262,8 +262,15 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 @media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 
 /* ===== Riwayat chat ===== */
-#histPanel{position:fixed;top:0;left:0;bottom:0;width:min(340px,100vw);z-index:26;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;box-shadow:12px 0 40px #0004}
-#histPanel[hidden]{display:none}
+#histPanel,#prefPanel{position:fixed;top:0;left:0;bottom:0;width:min(340px,100vw);z-index:26;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;box-shadow:12px 0 40px #0004}
+#histPanel[hidden],#prefPanel[hidden]{display:none}
+#prefPanel{overflow-y:auto}
+#prefPanel .pbody{padding:.7rem .8rem;display:flex;flex-direction:column;gap:.5rem}
+#prefPanel textarea,#prefPanel input[type=text],#histQ{width:100%;font:inherit;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.5rem .65rem}
+#histQ{margin:.5rem .75rem;width:calc(100% - 1.5rem)}
+#prefPanel .sk{display:flex;align-items:center;gap:.4rem}
+#prefPanel .sk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow .open em{font-style:normal;color:var(--muted);font-size:.74rem;white-space:normal}
 .hist-head{display:flex;align-items:center;gap:.4rem;padding:.7rem .75rem;border-bottom:1px solid var(--line);background:var(--sunken)}
 .hist-head b{flex:1}
 .hist-head button,.hrow button.del{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--r-btn);padding:.3rem .65rem;font-size:.78rem}
@@ -331,6 +338,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
     <button type="button" data-act="music">Buat musik<small>Komposisi dari deskripsi, bisa diunduh (WAV)</small></button>
     <button type="button" data-act="research">Deep research<small>Riset mendalam dengan pencarian web</small></button>
     <button type="button" data-act="learn">Pelajaran terpadu<small>Belajar langkah demi langkah dengan latihan</small></button>
+    <button type="button" data-act="persona">Personalisasi<small>Instruksi pribadi dan skill yang dipakai di semua chat</small></button>
     <button type="button" data-act="talk">Ngobrol suara<small>Bicara langsung dengan AI</small></button>
   </div>
   <div class="box">
@@ -356,9 +364,25 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 
 <div id="histPanel" hidden>
   <div class="hist-head"><b>Riwayat chat</b><button id="histClear" type="button">Hapus semua</button><button id="histClose" type="button" aria-label="Tutup">×</button></div>
+  <input id="histQ" type="search" placeholder="Cari di pertanyaan dan jawaban..." autocomplete="off">
   <div id="histList"></div>
   <p class="hist-note">Tersimpan hanya di browser perangkat ini (tidak dikirim ke server). Gambar, musik, dan lampiran tidak ikut tersimpan, hanya teks percakapan.</p>
 </div>
+<div id="prefPanel" hidden>
+  <div class="hist-head"><b>Personalisasi</b><button id="prefClose" type="button" aria-label="Tutup">×</button></div>
+  <div class="pbody">
+    <label for="instr"><b>Instruksi pribadi</b></label>
+    <textarea id="instr" rows="4" maxlength="1500" placeholder="Contoh: Panggil aku Arif. Jawab singkat dan santai."></textarea>
+    <b>Skill</b>
+    <small class="hist-note" style="border:0;padding:0">Skill adalah panduan kerja yang bisa kamu nyalakan atau matikan, misalnya "Reviewer kode" atau "Guru matematika".</small>
+    <div id="skList"></div>
+    <input id="skName" type="text" maxlength="40" placeholder="Nama skill">
+    <textarea id="skText" rows="3" maxlength="1200" placeholder="Apa yang harus dilakukan AI saat skill ini aktif?"></textarea>
+    <button id="skAdd" type="button" class="ghost">Tambah skill</button>
+    <small class="hist-note" style="border:0;padding:0">Tersimpan di browser ini. Total instruksi dan skill aktif dibatasi 4000 huruf.</small>
+  </div>
+</div>
+
 <div id="canvasPanel" aria-hidden="true">
   <div class="canvas-head">
     <b id="canvasTitle">Canvas</b>
@@ -440,9 +464,9 @@ fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) =>
     modelEl.innerHTML = '<option>Belum ada model</option>';
     return addError('Belum ada API key yang dipasang di server. Tambahkan di Variables and Secrets Cloudflare.');
   }
-  modelEl.innerHTML = models.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
+  modelEl.innerHTML = '<option value="auto">Airif Auto (ganti sendiri kalau error)</option>' + models.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
   const saved = store.get('airif-model');
-  if (models.some((m) => m.id === saved)) modelEl.value = saved;
+  modelEl.value = saved === 'auto' || models.some((m) => m.id === saved) ? saved : 'auto';
 }).catch(() => { modelEl.innerHTML = '<option>Offline</option>'; });
 
 const BASE_HINT = 'AI bisa salah. Periksa kembali info penting.';
@@ -1187,7 +1211,7 @@ async function extract(name, buf, depth = 0) {
 
 // ---------- Gambar dan video ----------
 const imageCount = () => pending.reduce((n, p) => n + p.images.length, 0);
-const needVision = () => !(currentModel() && currentModel().vision);
+const needVision = () => modelEl.value === 'auto' ? !models.some((m) => m.vision) : !(currentModel() && currentModel().vision);
 
 function loadImage(src) {
   return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Gambar tidak bisa dibuka. Format ini mungkin belum didukung browser.')); i.src = src; });
@@ -1285,6 +1309,7 @@ menu.querySelectorAll('button').forEach((b) => (b.onclick = () => {
   if (b.dataset.act === 'aud') $('audIn').click();
   if (b.dataset.act === 'gen') { setTool(null); setGen(true); }
   if (TOOLS[b.dataset.act]) setTool(b.dataset.act);
+  if (b.dataset.act === 'persona') openPref();
   if (b.dataset.act === 'talk') startTalk();
 }));
 $('file').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
@@ -1345,6 +1370,53 @@ async function genImage(prompt, fromChat) {
   probe.src = url;
 }
 
+// ---------- Personalisasi: instruksi pribadi dan skill ----------
+const skills = () => { try { return JSON.parse(store.get('airif-skills') || '[]'); } catch { return []; } };
+const getInstr = () => [store.get('airif-instr') || '', ...skills().filter((s) => s.on).map((s) => `Skill "${s.n}": ${s.t}`)].filter(Boolean).join('\n').slice(0, 4000);
+function renderSkills() {
+  const box = $('skList'); box.replaceChildren();
+  skills().forEach((s, i) => {
+    const row = document.createElement('label'); row.className = 'sk';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!s.on;
+    cb.onchange = () => { const all = skills(); all[i].on = cb.checked; store.set('airif-skills', JSON.stringify(all)); };
+    const nm = document.createElement('span'); nm.textContent = s.n; nm.title = s.t;
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '×'; del.setAttribute('aria-label', 'Hapus skill');
+    del.onclick = (e) => { e.preventDefault(); store.set('airif-skills', JSON.stringify(skills().filter((_, j) => j !== i))); renderSkills(); };
+    row.append(cb, nm, del); box.appendChild(row);
+  });
+}
+$('instr').value = store.get('airif-instr') || '';
+$('instr').oninput = () => store.set('airif-instr', $('instr').value);
+$('skAdd').onclick = () => {
+  const n = $('skName').value.trim(), t = $('skText').value.trim(); if (!n || !t) return;
+  store.set('airif-skills', JSON.stringify([...skills(), { n, t, on: true }])); $('skName').value = $('skText').value = ''; renderSkills();
+};
+$('prefClose').onclick = () => { $('prefPanel').hidden = true; };
+const openPref = () => { renderSkills(); $('prefPanel').hidden = false; };
+
+// Membaca jawaban bertahap dari server; live = tampilkan teks sambil datang
+async function readStream(res, live, wait) {
+  const rd = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', acc = '', out = null, row = null, md = null, raf = 0;
+  const paint = () => { raf = 0; renderMarkdown(md, acc); scrollDown(); };
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+      if (!line.startsWith('data:')) continue;
+      let o; try { o = JSON.parse(line.slice(5)); } catch { continue; }
+      if (o.t != null) {
+        acc += o.t;
+        if (live) { if (!row) { wait.remove(); md = document.createElement('div'); md.className = 'md'; row = addAI(md); } if (!raf) raf = requestAnimationFrame(paint); }
+      } else out = o;
+    }
+  }
+  if (raf) cancelAnimationFrame(raf);
+  if (row) row.remove();
+  return out || { error: 'Koneksi terputus sebelum jawaban selesai. Coba kirim ulang.' };
+}
+
 // ---------- Kirim pesan ----------
 async function ask(text, { voice = false, accepted, prefix = '', noTool = false } = {}) {
   const tool = voice || noTool ? null : toolMode;
@@ -1372,13 +1444,14 @@ async function ask(text, { voice = false, accepted, prefix = '', noTool = false 
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, persona: theme(), images: images.map(({ mime, data }) => ({ mime, data })), tool }),
+      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, persona: theme(), images: images.map(({ mime, data }) => ({ mime, data })), tool, stream: true, instr: getInstr() }),
     });
-    const data = await res.json();
+    const data = (res.headers.get('content-type') || '').includes('event-stream') ? await readStream(res, tool !== 'music' && tool !== 'canvas', wait) : await res.json();
     wait.remove();
     if ('limit' in data) setQuota(data.used, data.limit);
-    if (!res.ok) { addError(data.error || 'Terjadi kesalahan.'); return null; }
+    if (!res.ok || data.error) { addError(data.error || 'Terjadi kesalahan.'); return null; }
     if (data.unlocked) { ownerKey = text; store.set('airif-owner', text); setQuota(null, null); addReply(data.reply); return null; }
+    if (data.warn) { const w = document.createElement('div'); w.textContent = data.warn; addAI(w, 'error'); }
     if (tool === 'music') {
       let spec;
       try { spec = JSON.parse((data.reply.match(/\{[\s\S]*\}/) || [''])[0]); } catch { /* ditangani di bawah */ }
@@ -1475,13 +1548,18 @@ function refreshActions() {
 const histPanel = $('histPanel');
 function renderHist() {
   const box = $('histList'); box.replaceChildren();
-  const all = chats();
-  if (!all.length) { const p = document.createElement('p'); p.className = 'hist-note'; p.textContent = 'Belum ada riwayat.'; box.appendChild(p); }
+  const q = ($('histQ').value || '').trim().toLowerCase();
+  const snip = (c) => {   // potongan teks di sekitar kata yang dicari, di pertanyaan atau jawaban
+    for (const m of c.h) { const i = m.text.toLowerCase().indexOf(q); if (i >= 0) return (i > 30 ? '…' : '') + m.text.slice(Math.max(0, i - 30), i + q.length + 50).replace(/\s+/g, ' '); }
+    return '';
+  };
+  const all = chats().filter((c) => !q || c.title.toLowerCase().includes(q) || c.h.some((m) => m.text.toLowerCase().includes(q)));
+  if (!all.length) { const p = document.createElement('p'); p.className = 'hist-note'; p.textContent = q ? 'Tidak ada yang cocok.' : 'Belum ada riwayat.'; box.appendChild(p); }
   for (const c of all) {
     const row = document.createElement('div'); row.className = 'hrow';
     const open = document.createElement('button'); open.type = 'button'; open.className = 'open';
     const t = document.createElement('span'); t.textContent = c.title; const d = document.createElement('small'); d.textContent = new Date(c.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-    open.append(t, d); open.onclick = () => openChat(c.id);
+    open.append(t, d); if (q) { const s = snip(c); if (s) { const em = document.createElement('em'); em.textContent = s; open.appendChild(em); } } open.onclick = () => openChat(c.id);
     const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '×'; del.setAttribute('aria-label', 'Hapus chat ini');
     del.onclick = () => { store.set('airif-chats', JSON.stringify(chats().filter((x) => x.id !== c.id))); if (c.id === chatId) { chatId = null; chatTitle = ''; } renderHist(); };
     row.append(open, del); box.appendChild(row);
@@ -1495,6 +1573,7 @@ function openChat(id) {
   for (const m of history) { if (m.role === 'user') addUser(shows[k] || '', [], [], k++); else addReply(m.text); }
   refreshActions(); histPanel.hidden = true; scrollDown();
 }
+$('histQ').oninput = renderHist;
 $('histBtn').onclick = () => { renderHist(); histPanel.hidden = !histPanel.hidden; };
 $('histClose').onclick = () => { histPanel.hidden = true; };
 $('histClear').onclick = () => { if (confirm('Hapus semua riwayat chat di perangkat ini?')) { store.set('airif-chats', '[]'); chatId = null; chatTitle = ''; renderHist(); } };

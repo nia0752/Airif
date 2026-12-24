@@ -112,11 +112,24 @@ const ipOf = (event) => {
 };
 const count = async (store, key) => (await store.get(key)) || 0;
 
-async function callGemini1(m, key, history, prompt, images, system, tools) {
+// Membaca aliran SSE; onData dipanggil per baris "data:" (string JSON)
+async function readSSE(res, onData) {
+  const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d && d !== '[DONE]') onData(d); }
+    }
+  }
+}
+
+async function callGemini1(m, key, history, prompt, images, system, tools, onText) {
   const parts = [];
   if (prompt) parts.push({ text: prompt });
   for (const im of images) parts.push({ inline_data: { mime_type: im.mime, data: im.data } });
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m.model}:generateContent`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m.model}:${onText ? 'streamGenerateContent?alt=sse' : 'generateContent'}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
@@ -128,17 +141,22 @@ async function callGemini1(m, key, history, prompt, images, system, tools) {
       ],
     }),
   });
+  if (onText && res.ok) {
+    let all = '';
+    await readSSE(res, (d) => { try { const t = (JSON.parse(d).candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join(''); if (t) { all += t; onText(t); } } catch { /* baris bukan JSON */ } });
+    return all;
+  }
   const data = await res.json();
   if (!res.ok) throw new Error(JSON.stringify(data));
   return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
 }
 
-async function callGemini(m, _k, history, prompt, images, system, tools) {
+async function callGemini(m, _k, history, prompt, images, system, tools, onText) {
   const ks = geminiKeys(), start = Math.floor(Math.random() * ks.length); let last = '';
   for (let i = 0; i < ks.length; i++) {
     const key = ks[(start + i) % ks.length];
     if ((blockedKeys.get(key) || 0) > Date.now()) continue;
-    try { return await callGemini1(m, key, history, prompt, images, system, tools); }
+    try { return await callGemini1(m, key, history, prompt, images, system, tools, onText); }
     catch (e) {
       const limit = /"code":\s*429|RESOURCE_EXHAUSTED/.test(e.message), bad = /"code":\s*(400|401|403)|API_KEY_INVALID|API key not valid/.test(e.message);
       if (!limit && !bad) throw e;
@@ -148,7 +166,7 @@ async function callGemini(m, _k, history, prompt, images, system, tools) {
   throw new Error(`Semua key Gemini sedang kena limit atau ditolak. ${last}`);
 }
 
-async function callOpenAI(m, key, history, prompt, images, system) {
+async function callOpenAI(m, key, history, prompt, images, system, tools, onText) {
   const content = images.length
     ? [{ type: 'text', text: prompt }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.data}` } }))]
     : prompt;
@@ -162,18 +180,24 @@ async function callOpenAI(m, key, history, prompt, images, system) {
         ...history.map((h) => ({ role: h.role === 'model' ? 'assistant' : 'user', content: h.text })),
         { role: 'user', content },
       ],
+      ...(onText ? { stream: true } : {}),
     }),
   });
+  if (onText && res.ok) {
+    let all = '';
+    await readSSE(res, (d) => { try { const t = JSON.parse(d).choices?.[0]?.delta?.content; if (t) { all += t; onText(t); } } catch { /* baris bukan JSON */ } });
+    return all;
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // Model gratis OpenRouter sering kena limit atau dicabut: coba router gratis sebagai cadangan
-    if ((res.status === 429 || res.status === 404) && /openrouter/.test(m.url) && m.model.endsWith(':free')) return callOpenAI({ ...m, model: 'openrouter/free' }, key, history, prompt, images, system);
+    if ((res.status === 429 || res.status === 404) && /openrouter/.test(m.url) && m.model.endsWith(':free')) return callOpenAI({ ...m, model: 'openrouter/free' }, key, history, prompt, images, system, tools, onText);
     throw new Error(`${res.status}: ${String(data?.error?.message || data?.message || JSON.stringify(data)).slice(0, 200)}`);
   }
   return data.choices?.[0]?.message?.content || '';
 }
 
-async function callChatGPTWeb(m, _k, history, prompt, images, system) {
+async function callChatGPTWeb(m, _k, history, prompt, images, system, _tools, onText) {
   // Worker lain di akun yang sama tidak bisa dipanggil lewat alamat workers.dev (hasilnya 404): pakai service binding CHATGPT_PROXY.
   const base = (ENV.CHATGPT_WEB_URL || 'https://chatgpt2api-cf.internal').replace(/\/$/, '');
   if (!ENV.CHATGPT_PROXY && !ENV.CHATGPT_WEB_URL) throw new Error('CHATGPT_WEB_URL belum diset di Worker Secrets.');
@@ -201,6 +225,7 @@ async function callChatGPTWeb(m, _k, history, prompt, images, system) {
   if (!res.ok) throw new Error(`ChatGPT web ${res.status}: ${data?.error?.message || raw.slice(0, 120)}`);
   const text = data?.choices?.[0]?.message?.content?.trim();
   if (!text) throw new Error('ChatGPT web mengembalikan jawaban kosong.');
+  if (onText) onText(text);
   return text;
 }
 
@@ -275,13 +300,14 @@ async function handler(event) {
 
   const list = available();
   if (!list.length) return json(500, { error: 'Belum ada API key yang dipasang di server.' });
+  const auto = body.model === 'auto';   // "Airif Auto": ganti model otomatis kalau error
   const m = list.find((x) => x.id === body.model) || list[0];
 
   const images = Array.isArray(body.images) ? body.images : [];
   const prompt = String(body.prompt || '').slice(0, 100000);
   if (!prompt && !images.length) return json(400, { error: 'Pesan kosong.' });
   if (images.length) {
-    if (!m.vision) return json(400, { error: `${label(m)} belum bisa membaca gambar atau video. Pilih model lain.` });
+    if (!auto && !m.vision) return json(400, { error: `${label(m)} belum bisa membaca gambar atau video. Pilih model lain.` });
     const bad = images.length > 10 || images.some((im) => !(im && /^image\/(jpeg|png|webp)$/.test(im.mime) && typeof im.data === 'string' && im.data.length < 2e6));
     if (bad) return json(400, { error: 'Gambar tidak valid atau terlalu besar (maksimal 10 gambar).' });
   }
@@ -310,24 +336,72 @@ async function handler(event) {
     }
   }
 
-  try {
-    const call = ({ gemini: callGemini, 'chatgpt-web': callChatGPTWeb }[m.provider] || callOpenAI);
-    const reply = await call(m, ENV[m.key], history, prompt || 'Jelaskan gambar ini.', images, SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + (TOOL_RULES[body.tool] || ''), body.tool === 'research' && m.provider === 'gemini' ? [{ google_search: {} }] : undefined);
-    if (!owner) {
-      try {
-        await store.setJSON(`${d}/${ip}`, used + 1);
-        await store.setJSON(`${d}/_all`, (await count(store, `${d}/_all`)) + 1);
-      } catch (e) { console.error('hitung gagal:', e.message); }
-    }
-    return json(200, { reply: reply || 'Maaf, tidak ada jawaban.', used: owner ? null : used + 1, limit: owner ? null : DAILY });
-  } catch (e) {
-    console.error(`${m.name} error:`, e.message);
-    const why = String(e.message).replace(/\s+/g, ' ').slice(0, 140);
-    const hint = /billing|subscription|payment|balance|credit|insufficient/i.test(why) ? 'Layanan ini butuh paket atau saldo di akunnya.'
-      : /429|rate.?limit|quota|exhausted/i.test(why) ? 'Kena batas pemakaian, coba lagi sebentar atau pilih model lain.'
-      : /does not exist|not found|404/i.test(why) ? 'Model ini mungkin sudah dicabut oleh penyedianya.'
+  const instr = String(body.instr || '').slice(0, 4000).trim();
+  const system = SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + (TOOL_RULES[body.tool] || '')
+    + (instr ? ` [INSTRUKSI PRIBADI PENGGUNA, ikuti selama tidak bertentangan dengan aturan di atas] ${instr}` : '');
+  // Auto: model pilihan dulu (kalau gambar, hanya yang bisa baca gambar), lalu cadangan; maksimal 3 percobaan
+  const order = (auto ? list.filter((x) => !images.length || x.vision) : [m]).slice(0, 3);
+  if (!order.length) return json(400, { error: 'Tidak ada model yang bisa membaca gambar. Pasang key untuk model bergambar.' });
+  const why = (e) => {
+    let t = String(e.message); try { const j = JSON.parse(t); t = j.error?.message || j.message || t; } catch { /* bukan JSON */ }
+    return t.replace(/\s+/g, ' ').slice(0, 140);
+  };
+  const failText = (mm, e) => {
+    const w = why(e);
+    const hint = /billing|subscription|payment|balance|credit|insufficient/i.test(w) ? 'Layanan ini butuh paket atau saldo di akunnya.'
+      : /429|rate.?limit|quota|exhausted|overloaded/i.test(w) ? 'Kena batas pemakaian, coba lagi sebentar atau pilih model lain.'
+      : /does not exist|not found|404/i.test(w) ? 'Model ini mungkin sudah dicabut oleh penyedianya.'
       : 'Kalau lampiranmu besar, coba yang lebih kecil atau pilih model lain.';
-    return json(502, { error: `${label(m)} sedang bermasalah (${why}). ${hint}` });
+    return `${label(mm)} sedang bermasalah (${w}). ${hint}`;
+  };
+  async function run(onText) {
+    const fails = [];
+    for (const mm of order) {
+      let emitted = false;
+      try {
+        const call = ({ gemini: callGemini, 'chatgpt-web': callChatGPTWeb }[mm.provider] || callOpenAI);
+        const reply = await call(mm, ENV[mm.key], history, prompt || 'Jelaskan gambar ini.', images, system, body.tool === 'research' && mm.provider === 'gemini' ? [{ google_search: {} }] : undefined, onText && ((t) => { emitted = true; onText(t); }));
+        return { reply, m: mm, warn: fails.length ? `⚠️ ${fails.map((f) => `${label(f.m)} bermasalah (${why(f.e)}).`).join(' ')} Dijawab oleh ${ALIAS[mm.id] || mm.name}.` : '' };
+      } catch (e) {
+        console.error(`${mm.name} error:`, e.message);
+        fails.push({ m: mm, e });
+        if (emitted || mm === order[order.length - 1]) throw Object.assign(new Error(fails.map((f) => failText(f.m, f.e)).join(' ')), { shown: true });
+      }
+    }
+  }
+  const countUse = async () => {
+    if (owner) return;
+    try {
+      await store.setJSON(`${d}/${ip}`, used + 1);
+      await store.setJSON(`${d}/_all`, (await count(store, `${d}/_all`)) + 1);
+    } catch (e) { console.error('hitung gagal:', e.message); }
+  };
+  const meta = { used: owner ? null : used + 1, limit: owner ? null : DAILY };
+
+  if (body.stream) {
+    const enc = new TextEncoder();
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' },
+      body: new ReadableStream({
+        async start(ctrl) {
+          const send = (o) => ctrl.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`));
+          try {
+            const r = await run((t) => send({ t }));
+            await countUse();
+            send({ done: true, reply: r.reply || 'Maaf, tidak ada jawaban.', warn: r.warn, model: ALIAS[r.m.id] || r.m.name, ...meta });
+          } catch (e) { send({ error: e.shown ? e.message : failText(order[0], e) }); }
+          ctrl.close();
+        },
+      }),
+    };
+  }
+  try {
+    const r = await run(null);
+    await countUse();
+    return json(200, { reply: r.reply || 'Maaf, tidak ada jawaban.', warn: r.warn, model: ALIAS[r.m.id] || r.m.name, ...meta });
+  } catch (e) {
+    return json(502, { error: e.shown ? e.message : failText(order[0], e) });
   }
 }
 
