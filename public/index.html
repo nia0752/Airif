@@ -121,7 +121,7 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 #send:hover:not(:disabled){background:var(--accent);filter:brightness(1.08);color:var(--accent-ink)}
 .rec{background:var(--danger)!important;color:#fff!important;animation:pulse 1.1s infinite}
 .hint{text-align:center;color:var(--muted);font-size:.74rem;margin-top:.45rem}
-#menu{position:absolute;left:1rem;bottom:calc(100% - .4rem);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.35rem;box-shadow:0 10px 30px #0003;display:flex;flex-direction:column;min-width:220px;z-index:4}
+#menu{position:absolute;left:1rem;bottom:calc(100% - .4rem);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.35rem;box-shadow:0 10px 30px #0003;display:flex;flex-direction:column;min-width:220px;z-index:4;max-height:min(62vh,440px);overflow-y:auto;overscroll-behavior:contain}
 #menu button{background:none;border:none;text-align:left;padding:.6rem .8rem;border-radius:10px;display:flex;flex-direction:column;line-height:1.3}
 #menu button:hover{background:var(--sunken)}
 #menu small{color:var(--muted);font-size:.76rem}
@@ -267,6 +267,11 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 #prefPanel{overflow-y:auto}
 #prefPanel .pbody{padding:.7rem .8rem;display:flex;flex-direction:column;gap:.5rem}
 #prefPanel textarea,#prefPanel input[type=text],#histQ{width:100%;font:inherit;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.5rem .65rem}
+.navbtns{display:flex;flex-direction:column;padding:.4rem .5rem}
+.navbtns button{background:none;border:none;color:var(--text);text-align:left;font-size:.95rem;padding:.65rem .6rem;border-radius:10px}
+.navbtns button:hover{background:var(--sunken)}
+.hist-sub{display:flex;align-items:center;justify-content:space-between;padding:.4rem .85rem 0;color:var(--muted);font-size:.8rem}
+.hist-sub button{border:none;background:none;color:var(--muted);font-size:.78rem;text-decoration:underline}
 #histQ{margin:.5rem .75rem;width:calc(100% - 1.5rem)}
 #prefPanel .sk{display:flex;align-items:center;gap:.4rem}
 #prefPanel .sk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -305,10 +310,9 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 </head>
 <body>
 <header>
+  <button class="ghost" id="histBtn" type="button" aria-label="Menu: chat baru, riwayat, personalisasi" style="font-size:1.25rem;line-height:1;padding:.35rem .65rem">☰</button>
   <div class="brand"><img class="logo" src="/logo.svg" alt=""><span class="bname">Airif</span></div>
   <select id="model" aria-label="Pilih model AI"><option>Memuat model...</option></select>
-  <button class="ghost" id="histBtn" type="button">Riwayat</button>
-  <button class="ghost" id="clearBtn" type="button">Chat baru</button>
   <button class="ghost" id="themeBtn" type="button" aria-label="Ganti tema warna" aria-expanded="false"><i></i></button>
   <div id="themeMenu" role="group" aria-label="Tema warna" hidden></div>
 </header>
@@ -338,7 +342,6 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
     <button type="button" data-act="music">Buat musik<small>Komposisi dari deskripsi, bisa diunduh (WAV)</small></button>
     <button type="button" data-act="research">Deep research<small>Riset mendalam dengan pencarian web</small></button>
     <button type="button" data-act="learn">Pelajaran terpadu<small>Belajar langkah demi langkah dengan latihan</small></button>
-    <button type="button" data-act="persona">Personalisasi<small>Instruksi pribadi dan skill yang dipakai di semua chat</small></button>
     <button type="button" data-act="talk">Ngobrol suara<small>Bicara langsung dengan AI</small></button>
   </div>
   <div class="box">
@@ -363,7 +366,9 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 </div>
 
 <div id="histPanel" hidden>
-  <div class="hist-head"><b>Riwayat chat</b><button id="histClear" type="button">Hapus semua</button><button id="histClose" type="button" aria-label="Tutup">×</button></div>
+  <div class="hist-head"><b>Airif</b><button id="histClose" type="button" aria-label="Tutup">×</button></div>
+  <div class="navbtns"><button id="clearBtn" type="button">＋ Chat baru</button><button id="prefBtn" type="button">⚙ Personalisasi</button></div>
+  <div class="hist-sub"><b>Riwayat</b><button id="histClear" type="button">Hapus semua</button></div>
   <input id="histQ" type="search" placeholder="Cari di pertanyaan dan jawaban..." autocomplete="off">
   <div id="histList"></div>
   <p class="hist-note">Tersimpan hanya di browser perangkat ini (tidak dikirim ke server). Gambar, musik, dan lampiran tidak ikut tersimpan, hanya teks percakapan.</p>
@@ -1309,7 +1314,6 @@ menu.querySelectorAll('button').forEach((b) => (b.onclick = () => {
   if (b.dataset.act === 'aud') $('audIn').click();
   if (b.dataset.act === 'gen') { setTool(null); setGen(true); }
   if (TOOLS[b.dataset.act]) setTool(b.dataset.act);
-  if (b.dataset.act === 'persona') openPref();
   if (b.dataset.act === 'talk') startTalk();
 }));
 $('file').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
@@ -1392,7 +1396,8 @@ $('skAdd').onclick = () => {
   store.set('airif-skills', JSON.stringify([...skills(), { n, t, on: true }])); $('skName').value = $('skText').value = ''; renderSkills();
 };
 $('prefClose').onclick = () => { $('prefPanel').hidden = true; };
-const openPref = () => { renderSkills(); $('prefPanel').hidden = false; };
+const openPref = () => { renderSkills(); histPanel.hidden = true; $('prefPanel').hidden = false; };
+$('prefBtn').onclick = openPref;
 
 // Membaca jawaban bertahap dari server; live = tampilkan teks sambil datang
 async function readStream(res, live, wait) {
