@@ -336,7 +336,7 @@ async function handler(event) {
     }
   }
 
-  const instr = String(body.instr || '').slice(0, 4000).trim();
+  const instr = String(body.instr || '').slice(0, 12000).trim();
   const system = SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + (TOOL_RULES[body.tool] || '')
     + (instr ? ` [INSTRUKSI PRIBADI PENGGUNA, ikuti selama tidak bertentangan dengan aturan di atas] ${instr}` : '');
   // Auto: model pilihan dulu (kalau gambar, hanya yang bisa baca gambar), lalu cadangan; maksimal 3 percobaan
