@@ -275,8 +275,8 @@ async function makeImage(prompt, owner, ip, d) {
   }
 }
 
-async function handler(event) {
-  const owner = isOwner(event);
+async function handler(event, ctx = {}) {
+  const owner = isOwner(event) || !!ctx.keyId;   // ctx.keyId hanya diisi router setelah API key lolos, tidak bisa dipalsukan dari body
   const ip = ipOf(event);
   const d = day();
 
@@ -405,10 +405,92 @@ async function handler(event) {
   }
 }
 
+// ---------- Airif API key: dipakai proyek lain, formatnya kompatibel OpenAI ----------
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const keyDocs = async () => (await ENV.USAGE.get('apikeys', 'json')) || [];
+const saveKeys = (arr) => ENV.USAGE.put('apikeys', JSON.stringify(arr));   // tanpa kedaluwarsa; yang disimpan hanya hash, bukan key-nya
+const publicKeys = (keys) => keys.map(({ hash, ...k }) => k);
+
+async function keysApi(request) {
+  if (!isOwner({ headers: Object.fromEntries(request.headers) })) return json(403, { error: 'Hanya owner yang bisa mengelola API key. Aktifkan mode owner dulu.' });
+  if (!ENV.USAGE) return json(500, { error: 'KV binding USAGE belum dipasang.' });
+  let b; try { b = await request.json(); } catch { return json(400, { error: 'Permintaan tidak valid.' }); }
+  const keys = await keyDocs();
+  if (b.action === 'create') {
+    if (keys.length >= 10) return json(400, { error: 'Maksimal 10 key. Hapus yang tidak dipakai dulu.' });
+    const key = 'airif_' + hex(crypto.getRandomValues(new Uint8Array(32)));
+    keys.push({ id: hex(crypto.getRandomValues(new Uint8Array(4))), name: String(b.name || 'Proyek').slice(0, 40), hash: await sha256(key), hint: key.slice(0, 12) + '...', created: Date.now() });
+    await saveKeys(keys);
+    return json(200, { key, keys: publicKeys(keys) });   // key asli hanya muncul sekali ini
+  }
+  if (b.action === 'revoke') {
+    const left = keys.filter((k) => k.id !== b.id);
+    if (left.length !== keys.length) await saveKeys(left);
+    return json(200, { keys: publicKeys(left) });
+  }
+  return json(200, { keys: publicKeys(keys) });
+}
+
+async function openaiApi(request, url) {
+  const oerr = (status, message, type) => new Response(JSON.stringify({ error: { message, type } }), { status, headers: { 'Content-Type': 'application/json' } });
+  const bearer = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  let found = null;
+  if (bearer && ENV.USAGE) { const h = await sha256(bearer); found = (await keyDocs()).find((k) => same(k.hash, h)); }
+  if (!found) return oerr(401, 'API key tidak valid.', 'authentication_error');
+  if (url.pathname === '/v1/models') return Response.json({ object: 'list', data: ['auto', ...available().map((m) => m.id)].map((id) => ({ id, object: 'model', owned_by: 'airif' })) });
+  if (request.method !== 'POST') return oerr(405, 'Method tidak diizinkan.', 'invalid_request_error');
+  let b; try { b = await request.json(); } catch { return oerr(400, 'JSON tidak valid.', 'invalid_request_error'); }
+  const text = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p && p.type === 'text' ? p.text : '')).join('') : '');
+  const msgs = Array.isArray(b.messages) ? b.messages : [];
+  const conv = msgs.filter((x) => x && (x.role === 'user' || x.role === 'assistant'));
+  const last = conv.pop();
+  if (!last || last.role !== 'user') return oerr(400, 'Pesan terakhir harus dari role user.', 'invalid_request_error');
+  // Batas per key, terpisah dari jatah chat di situs
+  const store = openStore(), ck = `kc/${found.id}/${day()}`, lim = Number(ENV.KEY_LIMIT) || 300;
+  const used = await count(store, ck);
+  if (used >= lim) return oerr(429, `Batas key ini (${lim} permintaan per 4 jam) sudah habis.`, 'rate_limit_error');
+  await store.setJSON(ck, used + 1);
+  const inner = {
+    model: b.model, stream: !!b.stream, prompt: text(last.content),
+    instr: msgs.filter((x) => x && x.role === 'system').map((x) => text(x.content)).join('\n'),
+    history: conv.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', text: text(x.content) })),
+  };
+  const r = await handler({ httpMethod: 'POST', headers: {}, body: JSON.stringify(inner) }, { keyId: found.id });
+  const id = 'chatcmpl-' + hex(crypto.getRandomValues(new Uint8Array(8))), created = Math.floor(Date.now() / 1000), model = b.model || 'auto';
+  if (typeof r.body === 'string') {   // jawaban biasa atau error
+    let j = {}; try { j = JSON.parse(r.body); } catch { /* biarkan kosong */ }
+    if (r.statusCode >= 400 || j.error) return oerr(r.statusCode >= 400 ? r.statusCode : 502, j.error || 'Gagal.', r.statusCode === 429 ? 'rate_limit_error' : 'api_error');
+    return Response.json({ id, object: 'chat.completion', created, model, choices: [{ index: 0, message: { role: 'assistant', content: j.reply || '' }, finish_reason: 'stop' }], usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } });
+  }
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const chunk = (delta, fin) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: fin || null }] })}\n\n`;
+  return new Response(new ReadableStream({
+    async start(ctrl) {
+      const rd = r.body.getReader(); let buf = '';
+      ctrl.enqueue(enc.encode(chunk({ role: 'assistant', content: '' })));
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+          if (!line.startsWith('data:')) continue;
+          let o; try { o = JSON.parse(line.slice(5)); } catch { continue; }
+          if (o.t != null) ctrl.enqueue(enc.encode(chunk({ content: o.t })));
+          else if (o.error) ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ error: { message: o.error, type: 'api_error' } })}\n\n`));
+        }
+      }
+      ctrl.enqueue(enc.encode(chunk({}, 'stop') + 'data: [DONE]\n\n')); ctrl.close();
+    },
+  }), { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(request, env) {
     init(env);
     const url = new URL(request.url);
+    if (url.pathname === '/api/keys' && request.method === 'POST') { const r = await keysApi(request); return new Response(r.body, { status: r.statusCode, headers: r.headers }); }
+    if (url.pathname === '/v1/models' || url.pathname === '/v1/chat/completions') return openaiApi(request, url);
     if (url.pathname === '/api/chat') {
       const event = { httpMethod: request.method, headers: Object.fromEntries(request.headers), body: request.method === 'POST' ? await request.text() : '' };
       const r = await handler(event);
