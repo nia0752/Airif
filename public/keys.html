@@ -214,8 +214,9 @@ function drawRedeem(p) {
 $('#ownerLink').onclick = (e) => { e.preventDefault(); tab = 'owner'; draw(); };
 function drawOwner(p) {
   if (!owner) {
-    const ph = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Frasa owner' }), cd = h('input', { inputmode: 'numeric', maxlength: 6, placeholder: '6 digit, kosongkan kalau 2FA belum aktif', 'aria-label': 'Kode 2FA' }), msg = h('div', { class: 'err' });
-    return p.append(h('div', { class: 'card' }, h('b', {}, 'Masuk owner'), h('label', {}, 'Frasa owner'), ph, h('label', {}, 'Kode authenticator'), cd,
+    const ph = h('input', { type: 'password', autocomplete: 'current-password', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Frasa owner' }), cd = h('input', { inputmode: 'numeric', maxlength: 6, placeholder: '6 digit', autocomplete: 'one-time-code', 'aria-label': 'Kode authenticator' }), msg = h('div', { class: 'err' });
+    const show = h('input', { type: 'checkbox', style: 'width:auto', onchange: () => { ph.type = show.checked ? 'text' : 'password'; } });
+    return p.append(h('div', { class: 'card' }, h('b', {}, 'Masuk owner'), h('label', {}, 'Frasa owner'), ph, h('label', { style: 'display:flex;gap:8px;align-items:center' }, show, 'Tampilkan frasa'), cfg.totp ? h('label', {}, 'Kode authenticator') : null, cfg.totp ? cd : null,
       h('div', { style: 'margin-top:12px' }, h('button', { type: 'button', class: 'pri', onclick: async () => {
         try { const r = await api('owner_login', { phrase: ph.value, code: cd.value }); owner = { token: r.token, exp: r.exp, setup: r.totpSetup }; ls.set('airif-otoken', { token: r.token, exp: r.exp }); draw(); } catch (e) { msg.textContent = e.message; }
       } }, 'Masuk')), msg));

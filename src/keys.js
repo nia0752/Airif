@@ -121,7 +121,7 @@ export async function keysApi(request, env) {
   const now = Date.now(), a = String(b.action || '');
   const wait = async (...ks) => { for (const k of ks) { const m = await lockedFor(env, k); if (m) return out(429, { error: `Terlalu banyak percobaan. Coba lagi sekitar ${m} menit lagi.` }); } };
 
-  if (a === 'tiers') return out(200, { tiers: TIERS, wa: env.OWNER_WA || '' });
+  if (a === 'tiers') return out(200, { tiers: TIERS, wa: env.OWNER_WA || '', totp: !!env.OWNER_TOTP });
 
   if (a === 'create') {
     const owner = await ownerOk(request, env);
@@ -186,7 +186,8 @@ export async function keysApi(request, env) {
   // ---------- Owner ----------
   if (a === 'owner_login') {
     const blocked = await wait('o:' + iph); if (blocked) return blocked;
-    const ok = env.OWNER_PHRASE && same(String(b.phrase || ''), env.OWNER_PHRASE) && (!env.OWNER_TOTP || await totpOk(env.OWNER_TOTP, b.code));
+    const real = String(env.OWNER_PHRASE || '').trim();   // spasi di ujung (keyboard HP) tidak boleh membuat frasa benar ditolak
+    const ok = real && same(String(b.phrase || '').trim(), real) && (!env.OWNER_TOTP || await totpOk(env.OWNER_TOTP, b.code));
     if (!ok) { await addFail(env, 'o:' + iph); await log(env, 'ip:' + iph.slice(0, 8), 'login owner gagal', ''); return out(401, { error: 'Frasa atau kode salah.' }); }
     await clearFails(env, 'o:' + iph);
     const exp = now + 12 * 3600e3;

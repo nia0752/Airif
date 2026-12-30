@@ -33,7 +33,9 @@ assert.equal((await call({ action: 'o_keys' })).s, 401);
 for (let i = 0; i < 5; i++) assert.equal((await call({ action: 'owner_login', phrase: 'salah', code: '000000' }, { ip: '9.9.9.9' })).s, 401);
 assert.equal((await call({ action: 'owner_login', phrase: env.OWNER_PHRASE, code: await code6() }, { ip: '9.9.9.9' })).s, 429);
 assert.equal((await call({ action: 'owner_login', phrase: env.OWNER_PHRASE, code: '123456' }, { ip: '8.8.8.8' })).s, 401);   // frasa benar, kode 2FA salah
-const lg = await call({ action: 'owner_login', phrase: env.OWNER_PHRASE, code: await code6() }, { ip: '8.8.8.8' }); assert.equal(lg.s, 200); assert.equal(lg.totpSetup, null);
+assert.equal((await call({ action: 'tiers' })).totp, true);
+const lg = await call({ action: 'owner_login', phrase: '  ' + env.OWNER_PHRASE + ' ', code: await code6() }, { ip: '8.8.8.8' });   // spasi di ujung diabaikan
+ assert.equal(lg.s, 200); assert.equal(lg.totpSetup, null);
 const T = lg.token;
 assert.equal((await call({ action: 'o_keys' }, { token: 'x.y' })).s, 401);
 // Key lama dari KV ikut pindah sebagai Ultra
