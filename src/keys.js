@@ -117,7 +117,8 @@ export async function keysApi(request, env) {
   if (!env.DB) return out(500, { error: 'Database D1 (binding DB) belum dipasang.' });
   await ensure(env);
   let b; try { b = await request.json(); } catch { return out(400, { error: 'Permintaan tidak valid.' }); }
-  const ip = request.headers.get('cf-connecting-ip') || 'unknown', iph = await sha('ip:' + ip);
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown', iph = await sha(`ip:${env.OWNER_PHRASE || ''}:${ip}`);   // dikunci dengan rahasia server, jadi tidak bisa ditebak dari hash
+  const cf = request.cf || {}, geo = `${cf.country || '?'} ${String(cf.asOrganization || '').slice(0, 40)}`.trim();   // negara dan jaringan, bukan IP
   const now = Date.now(), a = String(b.action || '');
   const wait = async (...ks) => { for (const k of ks) { const m = await lockedFor(env, k); if (m) return out(429, { error: `Terlalu banyak percobaan. Coba lagi sekitar ${m} menit lagi.` }); } };
 
@@ -169,7 +170,7 @@ export async function keysApi(request, env) {
     if (c.pending_key && c.pending_key !== k.id) return out(409, { error: 'Sudah ada permintaan pindah lain untuk kode ini. Pemilik key lama bisa membatalkannya, atau hubungi owner.' });
     if (!c.pending_key) {
       await env.DB.prepare('UPDATE codes SET pending_key=?, pending_at=? WHERE id=? AND pending_key IS NULL').bind(k.id, now, c.id).run();
-      await log(env, 'user', 'minta pindah', `${c.id} ${c.key_id} -> ${k.id} ip:${iph.slice(0, 8)}`);
+      await log(env, 'user', 'minta pindah', `${c.id} ${c.key_id} -> ${k.id} ip:${iph.slice(0, 8)} ${geo}`);
       return out(200, { pending: true, at: now + DAY });
     }
     if (now < c.pending_at + DAY) return out(200, { pending: true, at: c.pending_at + DAY });
@@ -179,7 +180,7 @@ export async function keysApi(request, env) {
       env.DB.prepare('UPDATE keys SET revoked=1 WHERE id=?').bind(c.key_id),
       env.DB.prepare('UPDATE codes SET key_id=?, pending_key=NULL, pending_at=NULL, moves=moves+1 WHERE id=?').bind(k.id, c.id),
     ]);
-    await log(env, 'user', 'pindah selesai', `${c.id} ${c.key_id} -> ${k.id} ip:${iph.slice(0, 8)}`);
+    await log(env, 'user', 'pindah selesai', `${c.id} ${c.key_id} -> ${k.id} ip:${iph.slice(0, 8)} ${geo}`);
     return out(200, { ok: true, moved: true, tier: old ? old.tier : c.tier });
   }
 
@@ -188,7 +189,7 @@ export async function keysApi(request, env) {
     const blocked = await wait('o:' + iph); if (blocked) return blocked;
     const real = String(env.OWNER_PHRASE || '').trim();   // spasi di ujung (keyboard HP) tidak boleh membuat frasa benar ditolak
     const ok = real && same(String(b.phrase || '').trim(), real) && (!env.OWNER_TOTP || await totpOk(env.OWNER_TOTP, b.code));
-    if (!ok) { await addFail(env, 'o:' + iph); await log(env, 'ip:' + iph.slice(0, 8), 'login owner gagal', ''); return out(401, { error: 'Frasa atau kode salah.' }); }
+    if (!ok) { await addFail(env, 'o:' + iph); await log(env, 'ip:' + iph.slice(0, 8), 'login owner gagal', geo); return out(401, { error: 'Frasa atau kode salah.' }); }
     await clearFails(env, 'o:' + iph);
     const exp = now + 12 * 3600e3;
     await migrateOld(env);
