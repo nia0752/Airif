@@ -85,7 +85,7 @@ const rp = (n) => (n ? 'Rp ' + n.toLocaleString('id-ID') : 'Gratis');
 const NAMES = { 'groq-gpt-oss-20b': 'Kilat', 'plugsky-micro': 'Mini', 'mixlayer-qwen': 'Ringan', 'groq-gpt-oss': 'Nalar', 'openrouter-free': 'Serbaguna', 'zai-glm-4.7-flash': 'Coding', 'pollinations-gpt-oss': 'Santai', gemini: 'Riset', 'or-intellect-4': 'Logika', 'zai-glm-4.6v-flash': 'Visi' };
 const models = (m) => (m ? m.map((x) => NAMES[x] || x).join(', ') : 'Semua model, termasuk ChatGPT-web');
 
-let notice = null, cfg = { tiers: {}, wa: '' }, mine = ls.get('airif-keys', []), infos = [], tab = 'mine', fresh = null, owner = ls.get('airif-otoken', null);
+let buying = null, notice = null, cfg = { tiers: {}, wa: '' }, mine = ls.get('airif-keys', []), infos = [], tab = 'mine', fresh = null, owner = ls.get('airif-otoken', null);
 if (owner && owner.exp < Date.now()) owner = null;
 
 async function api(action, body = {}) {
@@ -183,13 +183,18 @@ function drawBill(p) {
   const idx = Math.max(0, mine.findIndex((m) => m.key === sel)), cur = infos[idx];
   const tiers = h('div', { class: 'tiers' });
   for (const [id, t] of Object.entries(cfg.tiers)) {
-    const link = id !== 'free' && wa(`Halo, saya mau beli paket ${t.name} (${rp(t.price)}/${t.days} hari) untuk key Airif …${cur.hint}.`);
     tiers.append(h('div', { class: 'card' + (cur.tier === id ? ' cur' : '') }, h('b', {}, t.name), h('div', { class: 'price' }, rp(t.price)), h('div', { class: 'muted' }, id === 'free' ? 'Selamanya' : `${t.days} hari`),
       h('div', {}, `${t.limit} permintaan per 4 jam`), h('div', { class: 'muted' }, 'Model: ' + models(t.models)),
-      id === 'free' ? null : link ? h('a', { href: link, target: '_blank', rel: 'noopener' }, h('button', { type: 'button', class: 'pri', style: 'width:100%' }, 'Beli lewat WhatsApp')) : h('button', { type: 'button', disabled: true }, 'Nomor WA belum diatur')));
+      id === 'free' ? null : h('button', { type: 'button', class: 'pri', style: 'width:100%', onclick: () => { buying = id; draw(); } }, 'Beli')));
   }
-  body.append(tiers, h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, 'Cara bayar'),
-    h('ol', { class: 'muted' }, h('li', {}, 'Pilih paket lalu tekan Beli lewat WhatsApp. Owner membalas dengan cara bayarnya.'), h('li', {}, 'Bayar, lalu kirim bukti pembayaran ke owner lewat WhatsApp.'), h('li', {}, 'Owner mengirim kode redeem. Masukkan di tab Redeem.')),
+  const bt = cfg.tiers[buying], proof = bt && wa(`Halo, saya sudah bayar paket ${bt.name} (${rp(bt.price)}) untuk key …${cur.hint} (${cur.name}). Foto bukti pembayaran saya kirim setelah pesan ini.`);
+  const buy = bt ? h('div', { class: 'card fresh', style: 'margin-top:12px' }, h('b', {}, `Beli paket ${bt.name} · ${rp(bt.price)}`),
+    h('ol', { class: 'muted' }, h('li', {}, 'Tekan Bayar lewat Saweria dan bayar sesuai nominal. Di kolom pesan, tulis: ', h('code', { class: 'mono' }, `key …${cur.hint}`)), h('li', {}, 'Setelah bayar, tekan Lanjutkan. WhatsApp terbuka dengan pesan siap kirim. Lampirkan foto bukti (ikon klip) lalu kirim.'), h('li', {}, 'Owner mengirim kode redeem. Masukkan di tab Redeem.')),
+    h('div', { class: 'row' }, h('a', { href: cfg.pay, target: '_blank', rel: 'noopener' }, h('button', { type: 'button', class: 'pri' }, 'Bayar lewat Saweria')),
+      proof ? h('a', { href: proof, target: '_blank', rel: 'noopener' }, h('button', { type: 'button' }, 'Lanjutkan')) : h('button', { type: 'button', disabled: true }, 'Nomor WA belum diatur'),
+      h('button', { type: 'button', onclick: () => { buying = null; draw(); } }, 'Batal'))) : null;
+  body.append(tiers, buy, h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, 'Cara bayar'),
+    h('ol', { class: 'muted' }, h('li', {}, 'Pilih paket dengan tombol Beli, lalu bayar lewat Saweria.'), h('li', {}, 'Tekan Lanjutkan dan kirim foto bukti ke owner lewat WhatsApp.'), h('li', {}, 'Owner mengirim kode redeem. Masukkan di tab Redeem.')),
     h('img', { class: 'qris', src: '/qris.png', alt: 'QRIS pembayaran Airif', onerror: (ev) => ev.target.classList.add('hid') }),
     h('div', { class: 'row', style: 'margin-top:12px' }, wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`) ? h('a', { href: wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`), target: '_blank', rel: 'noopener' }, 'Lapor key dicuri atau hilang') : null)));
 }

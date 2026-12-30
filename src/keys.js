@@ -122,7 +122,7 @@ export async function keysApi(request, env) {
   const now = Date.now(), a = String(b.action || '');
   const wait = async (...ks) => { for (const k of ks) { const m = await lockedFor(env, k); if (m) return out(429, { error: `Terlalu banyak percobaan. Coba lagi sekitar ${m} menit lagi.` }); } };
 
-  if (a === 'tiers') return out(200, { tiers: TIERS, wa: env.OWNER_WA || '', totp: !!env.OWNER_TOTP });
+  if (a === 'tiers') return out(200, { tiers: TIERS, wa: env.OWNER_WA || '', totp: !!env.OWNER_TOTP, pay: env.PAY_URL || 'https://saweria.co/AirifPunyaArif' });
 
   if (a === 'create') {
     const owner = await ownerOk(request, env);
