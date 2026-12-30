@@ -189,7 +189,7 @@ function drawBill(p) {
       id === 'free' ? null : link ? h('a', { href: link, target: '_blank', rel: 'noopener' }, h('button', { type: 'button', class: 'pri', style: 'width:100%' }, 'Beli lewat WhatsApp')) : h('button', { type: 'button', disabled: true }, 'Nomor WA belum diatur')));
   }
   body.append(tiers, h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, 'Cara bayar'),
-    h('ol', { class: 'muted' }, h('li', {}, 'Pilih paket lalu tekan Beli lewat WhatsApp, atau bayar dulu lewat QRIS di bawah.'), h('li', {}, 'Kirim bukti pembayaran ke owner lewat WhatsApp.'), h('li', {}, 'Owner mengirim kode redeem. Masukkan di tab Redeem.')),
+    h('ol', { class: 'muted' }, h('li', {}, 'Pilih paket lalu tekan Beli lewat WhatsApp. Owner membalas dengan cara bayarnya.'), h('li', {}, 'Bayar, lalu kirim bukti pembayaran ke owner lewat WhatsApp.'), h('li', {}, 'Owner mengirim kode redeem. Masukkan di tab Redeem.')),
     h('img', { class: 'qris', src: '/qris.png', alt: 'QRIS pembayaran Airif', onerror: (ev) => ev.target.classList.add('hid') }),
     h('div', { class: 'row', style: 'margin-top:12px' }, wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`) ? h('a', { href: wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`), target: '_blank', rel: 'noopener' }, 'Lapor key dicuri atau hilang') : null)));
 }
