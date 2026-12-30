@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>API keys · Airif</title>
+<link rel="icon" href="/logo.svg">
+<style>
+:root{--bg:#0e1116;--surface:#171b22;--sunken:#1f242d;--line:#2a303a;--text:#e8ecf1;--muted:#8d97a6;--accent:#35c2a8;--accent-ink:#06211c;--warn:#f0b252;--danger:#ff7b7b;--r:12px;--r2:8px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.mono,code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+main{max-width:880px;margin:0 auto;padding:16px 16px 48px}
+a{color:var(--accent)}
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0 16px}
+header.top h1{font-size:24px;margin:0;font-weight:600;flex:1}
+.back{color:var(--muted);text-decoration:none;font-size:13px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:transparent;border-radius:var(--r2);padding:8px 14px}
+button:hover{background:var(--sunken)}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.pri:hover{filter:brightness(1.08);background:var(--accent)}
+button.dng{color:var(--danger)}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select{background:var(--sunken);border:1px solid var(--line);border-radius:var(--r2);padding:9px 12px;width:100%}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+nav.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 14px;color:var(--muted);white-space:nowrap}
+nav.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted);font-size:13px}
+.badge{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.badge.t-pro,.badge.t-max,.badge.t-ultra{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent);color:var(--accent)}
+.bar{height:6px;background:var(--sunken);border-radius:99px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar.full i{background:var(--danger)}
+.keyname{font-size:18px;font-weight:600}
+.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--surface))}
+.fresh{border-color:var(--accent)}
+.fresh .mono{word-break:break-all;background:var(--sunken);padding:10px;border-radius:var(--r2);display:block;margin:8px 0}
+.err{color:var(--danger);font-size:13px;min-height:1.2em;margin-top:8px}
+.ok{color:var(--accent);font-size:13px}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tiers .card{margin:0;display:flex;flex-direction:column;gap:6px}
+.tiers .card.cur{border-color:var(--accent)}
+.price{font-size:24px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:400}
+.scroll{overflow-x:auto}
+svg.chart{width:100%;height:70px;display:block;margin-top:8px}
+img.qris{max-width:260px;width:100%;border-radius:var(--r2);background:#fff;padding:8px}
+.sr{position:absolute;left:-9999px}
+.hid{display:none!important}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <a class="back" href="/">← Airif</a>
+    <h1>API keys</h1>
+    <button class="pri" id="newBtn" type="button">Buat API key</button>
+  </header>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <div id="pane"></div>
+  <p class="muted" style="margin-top:32px">Key hanya untuk dipakai dari server atau skrip kamu, jangan ditaruh di halaman web publik. · <a href="#" id="ownerLink">Owner</a> · © 2026 Arif Tei Project</p>
+</main>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* penyimpanan dimatikan */ } } };
+const fmt = (t) => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+const rp = (n) => (n ? 'Rp ' + n.toLocaleString('id-ID') : 'Gratis');
+const NAMES = { 'groq-gpt-oss-20b': 'Kilat', 'plugsky-micro': 'Mini', 'mixlayer-qwen': 'Ringan', 'groq-gpt-oss': 'Nalar', 'openrouter-free': 'Serbaguna', 'zai-glm-4.7-flash': 'Coding', 'pollinations-gpt-oss': 'Santai', gemini: 'Riset', 'or-intellect-4': 'Logika', 'zai-glm-4.6v-flash': 'Visi' };
+const models = (m) => (m ? m.map((x) => NAMES[x] || x).join(', ') : 'Semua model, termasuk ChatGPT-web');
+
+let notice = null, cfg = { tiers: {}, wa: '' }, mine = ls.get('airif-keys', []), infos = [], tab = 'mine', fresh = null, owner = ls.get('airif-otoken', null);
+if (owner && owner.exp < Date.now()) owner = null;
+
+async function api(action, body = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (owner) headers['x-otoken'] = owner.token;
+  const r = await fetch('/api/k', { method: 'POST', headers, body: JSON.stringify({ action, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { if (r.status === 401 && action.startsWith('o_')) { owner = null; ls.set('airif-otoken', null); draw(); } throw Object.assign(new Error(j.error || 'Gagal. Coba lagi.'), { data: j }); }
+  return j;
+}
+const copy = async (t, btn) => { try { await navigator.clipboard.writeText(t); const o = btn.textContent; btn.textContent = 'Tersalin'; setTimeout(() => (btn.textContent = o), 1200); } catch { prompt('Salin manual:', t); } };
+const wa = (text) => (cfg.wa ? `https://wa.me/${cfg.wa}?text=${encodeURIComponent(text)}` : null);
+
+async function load() {
+  try { cfg = await api('tiers'); } catch { /* tetap tampil tanpa harga */ }
+  if (mine.length) { try { infos = (await api('info', { keys: mine.map((k) => k.key) })).keys; } catch { infos = []; } }
+  else infos = [];
+  const keep = mine.filter((_, i) => infos[i]);   // key yang sudah dicabut dibuang dari browser
+  if (keep.length !== mine.length) { mine = keep; ls.set('airif-keys', mine); infos = infos.filter(Boolean); }
+  draw();
+}
+
+function tabs() {
+  const list = [['mine', 'Key saya'], ['bill', 'Billing'], ['redeem', 'Redeem'], ...(owner ? [['owner', 'Owner']] : [])];
+  const nav = $('#tabs'); nav.replaceChildren();
+  for (const [id, t] of list) nav.append(h('button', { type: 'button', role: 'tab', 'aria-selected': tab === id, onclick: () => { tab = id; draw(); } }, t));
+}
+function draw() {
+  tabs();
+  const p = $('#pane'); p.replaceChildren();
+  if (notice) { p.append(h('div', { class: 'card fresh ok', role: 'status' }, notice)); notice = null; }   // pesan sukses bertahan setelah halaman digambar ulang
+  ({ mine: drawMine, bill: drawBill, redeem: drawRedeem, owner: drawOwner })[tab](p);
+}
+
+// ---------- Key saya ----------
+function chart(info) {
+  const days = Array(7).fill(0), today = Math.floor(info.history.length ? Date.now() / 864e5 : 0);
+  for (const r of info.history) { const d = today - Math.floor((r.win * 4) / 24); if (d >= 0 && d < 7) days[6 - d] += r.n; }
+  const max = Math.max(1, ...days), ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 280 70'); s.setAttribute('class', 'chart'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Permintaan 7 hari terakhir: ' + days.join(', '));
+  days.forEach((n, i) => { const r = document.createElementNS(ns, 'rect'), hh = Math.max(2, (n / max) * 56); r.setAttribute('x', i * 40 + 6); r.setAttribute('width', 28); r.setAttribute('y', 62 - hh); r.setAttribute('height', hh); r.setAttribute('rx', 3); r.setAttribute('fill', n ? '#35c2a8' : '#2a303a'); const t = document.createElementNS(ns, 'title'); t.textContent = n + ' permintaan'; r.append(t); s.append(r); });
+  return h('div', {}, s, h('div', { class: 'muted' }, `Total 7 hari: ${days.reduce((a, b) => a + b, 0)} permintaan`));
+}
+function keyCard(info, i) {
+  const k = mine[i], pct = Math.min(100, (info.used / info.limit) * 100), stats = h('div', { class: 'hid' }, chart(info));
+  const del = h('button', { type: 'button', class: 'dng', onclick: async () => {
+    if (!confirm(`Hapus key "${info.name}"? Proyek yang memakainya langsung berhenti. ${info.tier !== 'free' ? 'Premium pada key ini ikut hilang (bisa dipindah dengan kode redeem).' : ''}`)) return;
+    try { await api('remove', { key: k.key }); mine.splice(i, 1); ls.set('airif-keys', mine); load(); } catch (e) { alert(e.message); }
+  } }, 'Hapus');
+  const move = info.move && h('div', { class: 'card warn' }, h('b', {}, 'Ada permintaan memindahkan premium key ini ke key lain.'), h('div', { class: 'muted' }, `Berlaku mulai ${fmt(info.move)}. Kalau bukan kamu, batalkan sekarang dan hubungi owner.`),
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { type: 'button', onclick: async () => { await api('cancel_move', { key: k.key }); load(); } }, 'Batalkan permintaan'), wa(`Halo, key Airif saya (…${info.hint}, paket ${info.tier}) mau dipindah orang lain. Tolong dibantu.`) && h('a', { href: wa(`Halo, key Airif saya (…${info.hint}, paket ${info.tier}) mau dipindah orang lain. Tolong dibantu.`), target: '_blank', rel: 'noopener' }, 'Lapor ke WhatsApp')));
+  return h('div', {}, move, h('div', { class: 'card' },
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'keyname' }, info.name), h('div', { class: 'mono muted' }, 'airif_…' + info.hint)), h('span', { class: 'badge t-' + info.tier }, TIER(info.tier))),
+    h('div', { class: 'muted', style: 'margin-top:8px' }, `Dibuat ${fmt(info.created)}` + (info.until ? ` · Aktif sampai ${fmt(info.until)}` : '') + (info.expired ? ' · paket sudah habis, kembali ke Free' : '')),
+    h('div', { class: 'bar' + (pct >= 100 ? ' full' : '') }, h('i', { style: `width:${pct}%` })),
+    h('div', { class: 'muted' }, `${info.used} dari ${info.limit} permintaan dalam 4 jam ini · Model: ${models(info.models)}`),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { type: 'button', onclick: (ev) => copy(k.key, ev.target) }, 'Salin key'),
+      h('button', { type: 'button', onclick: () => stats.classList.toggle('hid') }, 'Statistik'),
+      h('button', { type: 'button', onclick: () => { sel = k.key; tab = 'bill'; draw(); } }, 'Billing'),
+      h('button', { type: 'button', onclick: () => { sel = k.key; tab = 'redeem'; draw(); } }, 'Redeem'), del), stats));
+}
+const TIER = (t) => (cfg.tiers[t] ? cfg.tiers[t].name : t);
+let sel = null;
+function drawMine(p) {
+  if (fresh) {
+    p.append(h('div', { class: 'card fresh' }, h('b', {}, 'Key baru dibuat. Simpan sekarang, key lengkap tidak akan ditampilkan lagi dari server.'), h('code', { class: 'mono' }, fresh),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'pri', onclick: (ev) => copy(fresh, ev.target) }, 'Salin'), h('button', { type: 'button', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([`Airif API key\n${fresh}\n`])), download: 'airif-api-key.txt' }); a.click(); } }, 'Unduh .txt'), h('button', { type: 'button', onclick: () => { fresh = null; draw(); } }, 'Sudah kusimpan')),
+      h('div', { class: 'muted' }, 'Key juga diingat di browser ini supaya kartunya tampil. Kalau data browser terhapus dan key hilang, premium bisa dipindah dengan kode redeem yang sama.')));
+  }
+  if (!infos.length) p.append(h('div', { class: 'card' }, h('b', {}, 'Belum ada key di browser ini'), h('p', { class: 'muted' }, 'Buat key baru, atau tambahkan key yang sudah kamu punya.')));
+  infos.forEach((inf, i) => p.append(keyCard(inf, i)));
+  const inp = h('input', { placeholder: 'airif_…', 'aria-label': 'Key yang sudah ada', autocomplete: 'off' }), msg = h('div', { class: 'err' });
+  p.append(h('div', { class: 'card' }, h('b', {}, 'Tambahkan key yang sudah ada'), h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, inp), h('button', { type: 'button', onclick: async () => {
+    const key = inp.value.trim(); if (!key) return;
+    try { const r = (await api('info', { keys: [key] })).keys[0]; if (!r) throw new Error('Key tidak ditemukan atau sudah dicabut.'); if (!mine.some((m) => m.key === key)) { mine.push({ key }); ls.set('airif-keys', mine); } load(); } catch (e) { msg.textContent = e.message; }
+  } }, 'Tambah')), msg));
+}
+$('#newBtn').onclick = async () => {
+  const name = prompt('Nama proyek untuk key ini:', 'Proyek'); if (name === null) return;
+  try { const r = await api('create', { name }); fresh = r.key; mine.push({ key: r.key }); ls.set('airif-keys', mine); tab = 'mine'; await load(); scrollTo(0, 0); } catch (e) { alert(e.message); }
+};
+
+// ---------- Billing ----------
+function picker(onchange) {
+  const s = h('select', { 'aria-label': 'Pilih key', onchange: () => { sel = s.value; onchange(); } });
+  infos.forEach((inf, i) => s.append(h('option', { value: mine[i].key, selected: mine[i].key === sel }, `${inf.name} (…${inf.hint}) · ${TIER(inf.tier)}`)));
+  if (!sel && infos.length) sel = mine[0].key;
+  return s;
+}
+function drawBill(p) {
+  if (!infos.length) return p.append(h('div', { class: 'card' }, 'Buat atau tambahkan key dulu di tab Key saya.'));
+  const body = h('div'), s = picker(() => draw());
+  p.append(h('div', { class: 'card' }, h('label', {}, 'Key'), s), body);
+  const idx = Math.max(0, mine.findIndex((m) => m.key === sel)), cur = infos[idx];
+  const tiers = h('div', { class: 'tiers' });
+  for (const [id, t] of Object.entries(cfg.tiers)) {
+    const link = id !== 'free' && wa(`Halo, saya mau beli paket ${t.name} (${rp(t.price)}/${t.days} hari) untuk key Airif …${cur.hint}.`);
+    tiers.append(h('div', { class: 'card' + (cur.tier === id ? ' cur' : '') }, h('b', {}, t.name), h('div', { class: 'price' }, rp(t.price)), h('div', { class: 'muted' }, id === 'free' ? 'Selamanya' : `${t.days} hari`),
+      h('div', {}, `${t.limit} permintaan per 4 jam`), h('div', { class: 'muted' }, 'Model: ' + models(t.models)),
+      id === 'free' ? null : link ? h('a', { href: link, target: '_blank', rel: 'noopener' }, h('button', { type: 'button', class: 'pri', style: 'width:100%' }, 'Beli lewat WhatsApp')) : h('button', { type: 'button', disabled: true }, 'Nomor WA belum diatur')));
+  }
+  body.append(tiers, h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, 'Cara bayar'),
+    h('ol', { class: 'muted' }, h('li', {}, 'Pilih paket lalu tekan Beli lewat WhatsApp, atau bayar dulu lewat QRIS di bawah.'), h('li', {}, 'Kirim bukti pembayaran ke owner lewat WhatsApp.'), h('li', {}, 'Owner mengirim kode redeem. Masukkan di tab Redeem.')),
+    h('img', { class: 'qris', src: '/qris.png', alt: 'QRIS pembayaran Airif', onerror: (ev) => ev.target.classList.add('hid') }),
+    h('div', { class: 'row', style: 'margin-top:12px' }, wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`) ? h('a', { href: wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`), target: '_blank', rel: 'noopener' }, 'Lapor key dicuri atau hilang') : null)));
+}
+
+// ---------- Redeem ----------
+function drawRedeem(p) {
+  const code = h('input', { placeholder: 'AIRIF-XXXX-XXXX-XXXX-XXXX-XXXX', autocomplete: 'off', class: 'mono', 'aria-label': 'Kode redeem' }), msg = h('div', { class: 'err' }), manual = h('input', { placeholder: 'airif_… (key yang kodenya mau dipasang)', autocomplete: 'off' });
+  const s = infos.length ? picker(() => {}) : null;
+  const btn = h('button', { type: 'button', class: 'pri', onclick: async () => {
+    msg.className = 'err'; msg.textContent = ''; btn.disabled = true;
+    try {
+      const r = await api('redeem', { key: s ? s.value : manual.value.trim(), code: code.value });
+      if (r.pending) msg.textContent = `Permintaan pindah premium dicatat. Pemilik key lama punya waktu sampai ${fmt(r.at)} untuk membatalkannya. Setelah itu masukkan kode yang sama sekali lagi.`;
+      else { notice = r.moved ? 'Premium berhasil dipindah ke key ini. Key lama dicabut.' : `Berhasil. Paket ${TIER(r.tier)} aktif${r.until ? ' sampai ' + fmt(r.until) : ''}.`; load(); }
+    } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+  } }, 'Tukar kode');
+  p.append(h('div', { class: 'card' }, h('b', {}, 'Tukar kode redeem'), h('p', { class: 'muted' }, 'Kode dari owner setelah pembayaran. Kalau key lama hilang, buat key baru lalu masukkan kode yang sama: premium pindah setelah 24 jam (maksimal 2 kali).'),
+    h('label', {}, 'Key'), s || manual, h('label', {}, 'Kode'), code, h('div', { style: 'margin-top:12px' }, btn), msg));
+}
+
+// ---------- Owner ----------
+$('#ownerLink').onclick = (e) => { e.preventDefault(); tab = 'owner'; draw(); };
+function drawOwner(p) {
+  if (!owner) {
+    const ph = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Frasa owner' }), cd = h('input', { inputmode: 'numeric', maxlength: 6, placeholder: '6 digit, kosongkan kalau 2FA belum aktif', 'aria-label': 'Kode 2FA' }), msg = h('div', { class: 'err' });
+    return p.append(h('div', { class: 'card' }, h('b', {}, 'Masuk owner'), h('label', {}, 'Frasa owner'), ph, h('label', {}, 'Kode authenticator'), cd,
+      h('div', { style: 'margin-top:12px' }, h('button', { type: 'button', class: 'pri', onclick: async () => {
+        try { const r = await api('owner_login', { phrase: ph.value, code: cd.value }); owner = { token: r.token, exp: r.exp, setup: r.totpSetup }; ls.set('airif-otoken', { token: r.token, exp: r.exp }); draw(); } catch (e) { msg.textContent = e.message; }
+      } }, 'Masuk')), msg));
+  }
+  const box = h('div'); p.append(h('div', { class: 'row' }, h('div', { class: 'grow muted' }, 'Sesi owner aktif sampai ' + fmt(owner.exp)), h('button', { type: 'button', onclick: () => { owner = null; ls.set('airif-otoken', null); tab = 'mine'; draw(); } }, 'Keluar owner')), box);
+  if (owner.setup) box.append(h('div', { class: 'card warn' }, h('b', {}, 'Aktifkan 2FA'), h('p', { class: 'muted' }, 'Di aplikasi authenticator pilih tambah akun, Enter a setup key, nama Airif, jenis berbasis waktu, lalu isi kunci ini. Salin kunci yang sama ke secret OWNER_TOTP di Dashboard Cloudflare dan simpan cadangannya. Kunci ini hanya tampil di layar ini.'), h('code', { class: 'mono', style: 'display:block;word-break:break-all;background:var(--sunken);padding:10px;border-radius:8px' }, owner.setup)));
+  ownerBody(box);
+}
+async function ownerBody(box) {
+  try {
+    const [st, ks, cs, au] = await Promise.all([api('o_stats'), api('o_keys'), api('o_codes'), api('o_audit')]);
+    box.append(h('div', { class: 'card' }, h('b', {}, 'Ringkasan'), h('div', { class: 'muted' }, `${st.keys} key aktif · ${st.paid} berbayar · ${st.day} permintaan 24 jam · ${st.week} permintaan 7 hari`)));
+    // Buat kode
+    const tier = h('select', {}, ...Object.entries(cfg.tiers).filter(([id]) => id !== 'free').map(([id, t]) => h('option', { value: id }, t.name))), days = h('input', { type: 'number', placeholder: 'Hari (kosong = standar paket)' }), cnt = h('input', { type: 'number', value: 1, min: 1, max: 20 }), note = h('input', { placeholder: 'Catatan pembeli (nama / WA)' }), exp = h('input', { type: 'number', placeholder: 'Kode kedaluwarsa dalam … hari (opsional)' }), res = h('div');
+    box.append(h('div', { class: 'card' }, h('b', {}, 'Buat kode redeem'), h('label', {}, 'Paket'), tier, h('label', {}, 'Masa aktif (hari)'), days, h('label', {}, 'Jumlah kode'), cnt, h('label', {}, 'Catatan'), note, h('label', {}, 'Kedaluwarsa kode'), exp,
+      h('div', { style: 'margin-top:12px' }, h('button', { type: 'button', class: 'pri', onclick: async () => {
+        try { const r = await api('o_code_new', { tier: tier.value, days: days.value, count: cnt.value, note: note.value, expDays: exp.value }); const txt = r.codes.join('\n'); res.replaceChildren(h('div', { class: 'muted' }, 'Kode hanya tampil sekali. Salin sekarang:'), h('code', { class: 'mono', style: 'display:block;white-space:pre;background:var(--sunken);padding:10px;border-radius:8px;overflow-x:auto' }, txt), h('button', { type: 'button', onclick: (ev) => copy(txt, ev.target) }, 'Salin semua')); } catch (e) { res.replaceChildren(h('div', { class: 'err' }, e.message)); }
+      } }, 'Buat kode')), res));
+    // Daftar kode
+    const rows = cs.codes.map((c) => h('tr', {}, h('td', { class: 'mono' }, '…' + c.hint), h('td', {}, `${TIER(c.tier)} ${c.days}h`), h('td', {}, c.note || ''), h('td', {}, c.status + (c.moves ? ` (pindah ${c.moves}x)` : '') + (c.pending_key ? ' · menunggu pindah' : '')), h('td', { class: 'mono' }, c.key_id || ''),
+      h('td', {}, c.status === 'new' ? h('button', { type: 'button', class: 'dng', onclick: async () => { await api('o_code_revoke', { id: c.id }); draw(); } }, 'Cabut') : null, c.moves || c.pending_key ? h('button', { type: 'button', onclick: async () => { await api('o_code_unlock', { id: c.id }); draw(); } }, 'Buka kunci') : null)));
+    box.append(h('div', { class: 'card' }, h('b', {}, 'Kode redeem'), h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, ...['Kode', 'Paket', 'Catatan', 'Status', 'Key', ''].map((t) => h('th', {}, t))), rows))));
+    // Semua key
+    const krow = ks.keys.map((k) => h('tr', {}, h('td', {}, k.name, h('div', { class: 'muted mono' }, k.id + ' · …' + k.hint)), h('td', {}, TIER(k.tier) + (k.tier_until ? ' · s/d ' + fmt(k.tier_until) : '')), h('td', {}, String(k.week || 0)), h('td', {}, k.last ? fmt(k.last) : '-'), h('td', {}, k.revoked ? 'dicabut' : 'aktif'),
+      h('td', {}, h('button', { type: 'button', class: k.revoked ? '' : 'dng', onclick: async () => { await api('o_revoke', { id: k.id, undo: !!k.revoked }); draw(); } }, k.revoked ? 'Pulihkan' : 'Cabut'),
+        h('button', { type: 'button', onclick: async () => { const t = prompt('Paket (free/pro/max/ultra):', k.tier_raw); if (!t) return; const d = prompt('Aktif berapa hari? (kosong = tanpa batas)', '30'); await api('o_tier', { id: k.id, tier: t, days: d }); draw(); } }, 'Ubah paket'),
+        h('button', { type: 'button', onclick: async () => { const to = prompt(`Pindahkan premium ${k.id} ke ID key tujuan:`); if (to) { try { await api('o_transfer', { from: k.id, to }); draw(); } catch (e) { alert(e.message); } } } }, 'Pindah'))));
+    box.append(h('div', { class: 'card' }, h('b', {}, 'Semua key'), h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, ...['Key', 'Paket', '7 hari', 'Terakhir', 'Status', ''].map((t) => h('th', {}, t))), krow))));
+    box.append(h('div', { class: 'card' }, h('b', {}, 'Catatan aktivitas'), h('div', { class: 'scroll' }, h('table', {}, ...au.audit.map((a) => h('tr', {}, h('td', {}, fmt(a.ts)), h('td', {}, a.who), h('td', {}, a.action), h('td', { class: 'muted' }, a.detail)))))));
+  } catch (e) { box.append(h('div', { class: 'err' }, e.message)); }
+}
+load();
+</script>
+</body>
+</html>

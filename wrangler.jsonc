@@ -9,5 +9,6 @@
   },
   "ai": { "binding": "AI" },
   "services": [{ "binding": "CHATGPT_PROXY", "service": "chatgpt2api-cf" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "airif-db", "database_id": "5c90d288-e0c5-4405-a3b8-f5fbc7915383" }],
   "kv_namespaces": [{ "binding": "USAGE", "id": "d81105ac43934250b148c25378c006be" }]
 }

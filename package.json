@@ -12,6 +12,7 @@
     "jspdf": "2.5.1"
   },
   "scripts": {
-    "build": "node scripts/copylibs.js"
+    "build": "node scripts/copylibs.js",
+    "test": "node --no-warnings tests/keys.test.mjs"
   }
 }

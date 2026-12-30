@@ -7,6 +7,8 @@
 //   key                    -> nama Environment Variable yang menyimpan API key-nya
 //   vision: true           -> model boleh menerima gambar dan frame video
 // Model hanya muncul di aplikasi kalau key-nya sudah diisi.
+import { keysApi, authKey, takeUse } from './keys.js';
+
 const MODELS = [
   { id: 'gemini', name: 'Gemini Flash Lite', provider: 'gemini', model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', vision: true },
   { id: 'groq-gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', provider: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b', key: 'GROQ_API_KEY' },
@@ -298,7 +300,7 @@ async function handler(event, ctx = {}) {
 
   if (body.imageGen) return makeImage(String(body.prompt || '').slice(0, 500), owner, ip, d);
 
-  const list = available();
+  const list = available().filter((x) => !ctx.allow || ctx.allow.has(x.id));
   if (!list.length) return json(500, { error: 'Belum ada API key yang dipasang di server.' });
   const auto = body.model === 'auto';   // "Airif Auto": ganti model otomatis kalau error
   const m = list.find((x) => x.id === body.model) || list[0];
@@ -405,40 +407,16 @@ async function handler(event, ctx = {}) {
   }
 }
 
-// ---------- Airif API key: dipakai proyek lain, formatnya kompatibel OpenAI ----------
+// ---------- Airif API key: dipakai proyek lain, formatnya kompatibel OpenAI (paket dan data key ada di keys.js) ----------
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-const keyDocs = async () => (await ENV.USAGE.get('apikeys', 'json')) || [];
-const saveKeys = (arr) => ENV.USAGE.put('apikeys', JSON.stringify(arr));   // tanpa kedaluwarsa; yang disimpan hanya hash, bukan key-nya
-const publicKeys = (keys) => keys.map(({ hash, ...k }) => k);
-
-async function keysApi(request) {
-  if (!isOwner({ headers: Object.fromEntries(request.headers) })) return json(403, { error: 'Hanya owner yang bisa mengelola API key. Aktifkan mode owner dulu.' });
-  if (!ENV.USAGE) return json(500, { error: 'KV binding USAGE belum dipasang.' });
-  let b; try { b = await request.json(); } catch { return json(400, { error: 'Permintaan tidak valid.' }); }
-  const keys = await keyDocs();
-  if (b.action === 'create') {
-    if (keys.length >= 10) return json(400, { error: 'Maksimal 10 key. Hapus yang tidak dipakai dulu.' });
-    const key = 'airif_' + hex(crypto.getRandomValues(new Uint8Array(32)));
-    keys.push({ id: hex(crypto.getRandomValues(new Uint8Array(4))), name: String(b.name || 'Proyek').slice(0, 40), hash: await sha256(key), hint: key.slice(0, 12) + '...', created: Date.now() });
-    await saveKeys(keys);
-    return json(200, { key, keys: publicKeys(keys) });   // key asli hanya muncul sekali ini
-  }
-  if (b.action === 'revoke') {
-    const left = keys.filter((k) => k.id !== b.id);
-    if (left.length !== keys.length) await saveKeys(left);
-    return json(200, { keys: publicKeys(left) });
-  }
-  return json(200, { keys: publicKeys(keys) });
-}
-
 async function openaiApi(request, url) {
   const oerr = (status, message, type) => new Response(JSON.stringify({ error: { message, type } }), { status, headers: { 'Content-Type': 'application/json' } });
   const bearer = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   let found = null;
-  if (bearer && ENV.USAGE) { const h = await sha256(bearer); found = (await keyDocs()).find((k) => same(k.hash, h)); }
+  try { if (bearer && ENV.DB) found = await authKey(ENV, bearer); } catch (e) { console.error('auth key:', e.message); return oerr(503, 'Layanan key sedang bermasalah.', 'api_error'); }
   if (!found) return oerr(401, 'API key tidak valid.', 'authentication_error');
-  if (url.pathname === '/v1/models') return Response.json({ object: 'list', data: ['auto', ...available().map((m) => m.id)].map((id) => ({ id, object: 'model', owned_by: 'airif' })) });
+  const allowed = available().filter((m) => !found.allow || found.allow.has(m.id));
+  if (url.pathname === '/v1/models') return Response.json({ object: 'list', data: ['auto', ...allowed.map((m) => m.id)].map((id) => ({ id, object: 'model', owned_by: 'airif' })) });
   if (request.method !== 'POST') return oerr(405, 'Method tidak diizinkan.', 'invalid_request_error');
   let b; try { b = await request.json(); } catch { return oerr(400, 'JSON tidak valid.', 'invalid_request_error'); }
   const text = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (p && p.type === 'text' ? p.text : '')).join('') : '');
@@ -447,16 +425,14 @@ async function openaiApi(request, url) {
   const last = conv.pop();
   if (!last || last.role !== 'user') return oerr(400, 'Pesan terakhir harus dari role user.', 'invalid_request_error');
   // Batas per key, terpisah dari jatah chat di situs
-  const store = openStore(), ck = `kc/${found.id}/${day()}`, lim = Number(ENV.KEY_LIMIT) || 300;
-  const used = await count(store, ck);
-  if (used >= lim) return oerr(429, `Batas key ini (${lim} permintaan per 4 jam) sudah habis.`, 'rate_limit_error');
-  await store.setJSON(ck, used + 1);
+  if (b.model && b.model !== 'auto' && !allowed.some((m) => m.id === b.model)) return oerr(403, `Model ini tidak tersedia di paket ${found.tier}. Pilih model lain atau upgrade di /keys.`, 'permission_error');
+  if (!(await takeUse(ENV, found.id, found.limit))) return oerr(429, `Batas paket ${found.tier} (${found.limit} permintaan per 4 jam) sudah habis. Upgrade di /keys.`, 'rate_limit_error');
   const inner = {
     model: b.model, stream: !!b.stream, prompt: text(last.content),
     instr: msgs.filter((x) => x && x.role === 'system').map((x) => text(x.content)).join('\n'),
     history: conv.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', text: text(x.content) })),
   };
-  const r = await handler({ httpMethod: 'POST', headers: {}, body: JSON.stringify(inner) }, { keyId: found.id });
+  const r = await handler({ httpMethod: 'POST', headers: {}, body: JSON.stringify(inner) }, { keyId: found.id, allow: found.allow });
   const id = 'chatcmpl-' + hex(crypto.getRandomValues(new Uint8Array(8))), created = Math.floor(Date.now() / 1000), model = b.model || 'auto';
   if (typeof r.body === 'string') {   // jawaban biasa atau error
     let j = {}; try { j = JSON.parse(r.body); } catch { /* biarkan kosong */ }
@@ -489,7 +465,7 @@ export default {
   async fetch(request, env) {
     init(env);
     const url = new URL(request.url);
-    if (url.pathname === '/api/keys' && request.method === 'POST') { const r = await keysApi(request); return new Response(r.body, { status: r.statusCode, headers: r.headers }); }
+    if (url.pathname === '/api/k' && request.method === 'POST') return keysApi(request, env);
     if (url.pathname === '/v1/models' || url.pathname === '/v1/chat/completions') return openaiApi(request, url);
     if (url.pathname === '/api/chat') {
       const event = { httpMethod: request.method, headers: Object.fromEntries(request.headers), body: request.method === 'POST' ? await request.text() : '' };

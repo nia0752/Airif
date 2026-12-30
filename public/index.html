@@ -404,11 +404,6 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
     <input id="skName" type="text" maxlength="40" placeholder="Nama skill">
     <textarea id="skText" rows="3" maxlength="1200" placeholder="Apa yang harus dilakukan AI saat skill ini aktif?"></textarea>
     <button id="skAdd" type="button" class="ghost">Tambah skill</button>
-    <div id="keySec" style="border-top:1px solid var(--line);padding-top:.6rem;display:flex;flex-direction:column;gap:.45rem">
-      <b>Airif API key</b>
-      <small class="hist-note" style="border:0;padding:0">Kunci rahasia untuk memakai model Airif dari proyekmu yang lain. Pakai dari server atau Worker-mu sendiri, jangan ditaruh di halaman web publik.</small>
-      <div id="keyBox"></div>
-    </div>
     <b>Impor skill</b>
     <small class="hist-note" style="border:0;padding:0">Dari file .md, file .zip (SKILL.md dicari otomatis), atau link GitHub publik. Skill baru tidak langsung aktif, dan skrip di dalamnya tidak dijalankan.</small>
     <input id="skFile" type="file" accept=".md,.markdown,.zip,text/markdown" hidden>
@@ -1573,42 +1568,7 @@ $('prefClose').onclick = () => { $('prefPanel').hidden = true; };
 const openPref = () => { renderSkills(); histPanel.hidden = true; $('prefPanel').hidden = false; };
 $('prefBtn').onclick = openPref;
 
-// ---------- Airif API key (owner) ----------
-async function keysCall(action, extra = {}) {
-  const r = await fetch('/api/keys', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ action, ...extra }) });
-  const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal.'); return d;
-}
-function drawKeys(keys, fresh) {
-  const box = $('keyBox'); box.replaceChildren();
-  const mk = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
-  if (fresh) {
-    const card = mk('div', null, 'skc');
-    card.append(mk('b', 'Key baru. Salin sekarang, tidak akan ditampilkan lagi.'));
-    const inp = mk('input'); inp.type = 'text'; inp.readOnly = true; inp.value = fresh; inp.onfocus = () => inp.select();
-    const cp = mk('button', 'Salin key', 'ghost'); cp.type = 'button';
-    cp.onclick = () => navigator.clipboard.writeText(fresh).then(() => { cp.textContent = 'Tersalin'; setTimeout(() => (cp.textContent = 'Salin key'), 1500); });
-    const how = mk('pre', `Base URL: ${location.origin}/v1\nModel: auto (atau id dari /v1/models)\nHeader: Authorization: Bearer <key>\nEndpoint: POST /v1/chat/completions (format OpenAI, mendukung stream)`);
-    card.append(inp, cp, how); box.appendChild(card);
-  }
-  keys.forEach((k) => {
-    const row = mk('div', null, 'sk');
-    row.append(mk('span', `${k.name}  ${k.hint}  ${new Date(k.created).toLocaleDateString('id-ID')}`));
-    const del = mk('button', 'Hapus', 'ghost'); del.type = 'button';
-    del.onclick = async () => { if (!confirm(`Hapus key "${k.name}"? Proyek yang memakainya langsung berhenti bisa mengakses.`)) return; try { drawKeys((await keysCall('revoke', { id: k.id })).keys); } catch (e) { box.textContent = e.message; } };
-    row.appendChild(del); box.appendChild(row);
-  });
-  const name = mk('input'); name.type = 'text'; name.maxLength = 40; name.placeholder = 'Nama proyek (misalnya: bot-toko)';
-  const add = mk('button', 'Buat Airif API key', 'ghost'); add.type = 'button';
-  add.onclick = async () => { add.disabled = true; try { const d = await keysCall('create', { name: name.value.trim() }); drawKeys(d.keys, d.key); } catch (e) { box.textContent = e.message; } };
-  box.append(name, add);
-}
-async function renderKeys() {
-  const box = $('keyBox');
-  if (!ownerKey) { box.textContent = 'Hanya untuk owner. Aktifkan mode owner dulu dengan mengetik kunci owner di chat.'; return; }
-  box.textContent = 'Memuat...';
-  try { drawKeys((await keysCall('list')).keys); } catch (e) { box.textContent = e.message; }
-}
-$('keyBtn').onclick = () => { openPref(); renderKeys(); $('keySec').scrollIntoView({ block: 'start' }); };
+$('keyBtn').onclick = () => { location.href = '/keys'; };   // halaman API key sendiri
 
 // Membaca jawaban bertahap dari server; live = tampilkan teks sambil datang
 async function readStream(res, live, wait) {

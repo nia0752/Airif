@@ -38,3 +38,9 @@ File: `wrangler.jsonc`, `src/worker.js`.
 2. (Tanpa R2) Mesin video ffmpeg-core.wasm dimuat dari CDN saat dipakai. Kalau mau dari situs sendiri: aktifkan R2, unggah file itu, dan pasang binding `FFMPEG` (sudah didukung di `src/worker.js`).
 4. Di dashboard: Workers & Pages, Create, Import repo. Build command `npm run build`, deploy command `npx wrangler deploy`.
 5. Settings, Variables and Secrets: isi `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OWNER_PHRASE`, dan opsional `DAILY_LIMIT`, `TOTAL_LIMIT`, `IMAGE_DAILY_LIMIT`, `IMAGE_TOTAL_LIMIT`. Pembuat gambar memakai binding Workers AI, tidak perlu `CLOUDFLARE_API_TOKEN`.
+
+## API key, paket, dan kode redeem (`/keys`)
+- Halaman `/keys`: buat key sendiri (maks 2 per jaringan), statistik, Billing, Redeem, dan bagian Owner. Data di D1 `airif-db` (binding `DB`); tabel dibuat otomatis saat pertama dipakai.
+- Paket dan harga ada di `TIERS` di `src/keys.js`. Pembayaran manual: QRIS + WhatsApp, owner kirim kode redeem.
+- Secret di Worker: `OWNER_PHRASE` (sudah ada), `OWNER_WA` (nomor WA, format 62812...), `OWNER_TOTP` (kunci 2FA, dibuat dari layar "Aktifkan 2FA" setelah login owner pertama). Gambar QRIS: taruh sebagai `public/qris.png`.
+- Uji: `npm test`.
