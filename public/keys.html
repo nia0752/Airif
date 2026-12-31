@@ -195,7 +195,7 @@ function drawBill(p) {
       h('button', { type: 'button', onclick: () => { buying = null; draw(); } }, 'Batal'))) : null;
   body.append(tiers, buy, h('div', { class: 'card', style: 'margin-top:12px' }, h('b', {}, 'Cara bayar'),
     h('ol', { class: 'muted' }, h('li', {}, 'Pilih paket dengan tombol Beli, lalu bayar lewat Saweria.'), h('li', {}, 'Tekan Lanjutkan dan kirim foto bukti ke owner lewat WhatsApp.'), h('li', {}, 'Owner mengirim kode redeem. Masukkan di tab Redeem.')),
-    h('img', { class: 'qris', src: '/qris.png', alt: 'QRIS pembayaran Airif', onerror: (ev) => ev.target.classList.add('hid') }),
+    h('div', { class: 'muted' }, 'Atau pindai QR Saweria ini dari HP lain:'), h('img', { class: 'qris', src: '/saweria-qr.png', alt: 'QR Saweria untuk membayar paket Airif', onerror: (ev) => ev.target.classList.add('hid') }),
     h('div', { class: 'row', style: 'margin-top:12px' }, wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`) ? h('a', { href: wa(`Halo, key Airif saya (…${cur.hint}, paket ${cur.tier}) hilang atau dicuri. Mohon dibantu.`), target: '_blank', rel: 'noopener' }, 'Lapor key dicuri atau hilang') : null)));
 }
 
