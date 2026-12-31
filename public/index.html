@@ -246,6 +246,27 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 [data-theme=ungu] .heroLogo{box-shadow:0 0 30px color-mix(in srgb,var(--accent) 55%,transparent)}
 [data-theme=ungu] #empty h1{text-shadow:0 0 22px color-mix(in srgb,var(--accent) 60%,transparent)}
 
+/* Liquid Glass: kaca buram dengan kilau tepi, memantul saat ditekan. Acuan teknik: design.dev/tools/liquid-glass-generator. Warna kaca (--glass) diatur dari menu tema. */
+[data-theme=kaca]{--glass:#7aa2ff;--bg:#090d18;--surface:#161c30;--sunken:rgba(255,255,255,.07);--line:rgba(255,255,255,.2);--text:#f4f7ff;--muted:#a9b4cf;
+  --accent:color-mix(in srgb,var(--glass) 55%,#fff);--accent-ink:#06101f;--accent-soft:color-mix(in srgb,var(--glass) 25%,#0a0e1a);--code-bg:#080b14;--code-text:#e6edf3;--danger:#ff9a9a;
+  --r-btn:999px;--r-bubble:22px;--r-box:30px;--r-av:50%;--r-card:22px;--orb-r:50%;--msg-anim:pop;--msg-dur:.5s;
+  --g-blur:blur(26px) saturate(180%);--g-fill:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.05));
+  --g-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.16),inset 0 -12px 20px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.35);
+  --deco:radial-gradient(540px 440px at 8% 6%,color-mix(in srgb,var(--glass) 62%,transparent),transparent 70%),radial-gradient(480px 480px at 94% 20%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,#ff6bd6) 55%,transparent),transparent 70%),radial-gradient(520px 420px at 50% 104%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,#ffb36b) 45%,transparent),transparent 70%);--deco-anim:blobs 18s ease-in-out infinite alternate}
+[data-theme=kaca] :is(.box,.chip,.ghost,#model,#themeMenu,#menu,.fcard,.tchip,.fext,.ic,#histBtn){background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),var(--g-fill);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow);color:var(--text)}
+[data-theme=kaca] .bubble{background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--glass) 58%,transparent),color-mix(in srgb,var(--glass) 30%,transparent));color:#fff;border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
+[data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn){transition:transform .5s cubic-bezier(.34,1.56,.64,1),box-shadow .25s,filter .2s}   /* lepas: memantul seperti pegas */
+[data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn):hover{filter:brightness(1.15)}
+[data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn):active{--sheen:.5;transform:scale(.94);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(255,255,255,.12),0 3px 10px rgba(0,0,0,.35);transition-duration:.1s}
+[data-theme=kaca] header{background:rgba(9,13,24,.55);-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom-color:rgba(255,255,255,.12)}   /* header tanpa blur sendiri, supaya kaca menu di dalamnya bisa mengaburkan isi halaman */
+[data-theme=kaca] .heroLogo{box-shadow:0 0 40px color-mix(in srgb,var(--glass) 55%,transparent)}
+@media (prefers-reduced-motion:reduce){[data-theme=kaca] *{transition:none!important}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){[data-theme=kaca] :is(.box,.chip,.ghost,#model,#themeMenu,#menu,.fcard,.tchip,.fext,.ic,#histBtn,.bubble){background:#1d2540}}
+#glassCtl{display:none;grid-column:1/-1;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem .2rem 0;border-top:1px solid var(--line);margin-top:.3rem;font-size:.75rem;color:var(--muted)}
+[data-theme=kaca] #glassCtl{display:flex}
+#glassCtl input[type=color]{width:34px;height:34px;padding:2px;border-radius:50%;border:1px solid var(--line);background:none;cursor:pointer}
+#glassCtl .sw{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.5);padding:0;cursor:pointer}
+
 /* ===== Mode ngobrol layar penuh ===== */
 #talkUI{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 93%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:1.5rem 1.2rem calc(1.5rem + env(safe-area-inset-bottom));text-align:center;border:none;box-shadow:none}
 #talkUI[hidden]{display:none!important}
@@ -467,8 +488,8 @@ let sending = false;
 let serverImg = false;   // true kalau Cloudflare terpasang di server
 
 const THEMES = [['zamrud','Zamrud','#0b8f7e'],['laut','Biru laut','#0a79b8'],['pink','Soft pink','#e88fae'],
-  ['lavender','Lavender','#7a5ce0'],['sunset','Sunset','#e0661f'],['malam','Malam','#171b22'],['ungu','Ungu','#9b4dff']];
-const HERO = { zamrud:'Mau tanya apa hari ini?', laut:'Ayo selam ke ide barumu', pink:'Hai kak! Mau dibantu apa? 💕', lavender:'Apa yang sedang kamu pikirkan?', sunset:'Siap bikin sesuatu hari ini!', malam:'> apa yang mau dikerjakan?', ungu:'Sistem siap. Perintahmu?' };
+  ['lavender','Lavender','#7a5ce0'],['sunset','Sunset','#e0661f'],['malam','Malam','#171b22'],['ungu','Ungu','#9b4dff'],['kaca','Liquid glass','#7aa2ff']];
+const HERO = { zamrud:'Mau tanya apa hari ini?', laut:'Ayo selam ke ide barumu', pink:'Hai kak! Mau dibantu apa? 💕', lavender:'Apa yang sedang kamu pikirkan?', sunset:'Siap bikin sesuatu hari ini!', malam:'> apa yang mau dikerjakan?', ungu:'Sistem siap. Perintahmu?', kaca:'Jernih dan langsung ke inti. Mau tanya apa?' };
 const theme = () => document.documentElement.dataset.theme || 'zamrud';
 function setTheme(t){
   document.documentElement.dataset.theme = t;
@@ -1913,9 +1934,24 @@ $('clearBtn').onclick = () => { location.reload(); };
 
 $('themeMenu').innerHTML = THEMES.map(([id, name, c]) => `<button type="button" data-t="${id}" aria-pressed="false"><i style="background:${c}"></i>${name}</button>`).join('');
 $('themeBtn').onclick = (e) => { e.stopPropagation(); const o = $('themeMenu').hidden; $('themeMenu').hidden = !o; $('themeBtn').setAttribute('aria-expanded', o); };
-$('themeMenu').onclick = (e) => { const b = e.target.closest('button'); if (b) { setTheme(b.dataset.t); $('themeMenu').hidden = true; } };
+$('themeMenu').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.t) { setTheme(b.dataset.t); $('themeMenu').hidden = true; } };
 document.addEventListener('click', () => { $('themeMenu').hidden = true; });
 setTheme(document.documentElement.dataset.theme || 'zamrud');
+
+// Liquid Glass: warna kaca disimpan di browser (kunci sama dengan halaman /keys); kilau mengikuti titik sentuh
+const GLASS = ['#7aa2ff', '#ff7ab8', '#6ee7b7', '#ffb86b', '#c084fc'];
+$('themeMenu').insertAdjacentHTML('beforeend', `<div id="glassCtl"><span>Warna kaca</span><input type="color" id="glassColor" aria-label="Warna kaca">${GLASS.map((c) => `<button type="button" class="sw" data-c="${c}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</div>`);
+function applyGlass(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) hex = GLASS[0];
+  document.documentElement.style.setProperty('--glass', hex); $('glassColor').value = hex;
+}
+applyGlass(store.get('airif-glass'));
+$('glassCtl').onclick = (e) => { e.stopPropagation(); const b = e.target.closest('.sw'); if (b) { applyGlass(b.dataset.c); store.set('airif-glass', b.dataset.c); } };
+$('glassColor').oninput = (e) => { applyGlass(e.target.value); store.set('airif-glass', e.target.value); };
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('button,.chip,.ghost,.ic,#model'); if (!b) return; const r = b.getBoundingClientRect();
+  b.style.setProperty('--mx', (e.clientX - r.left) + 'px'); b.style.setProperty('--my', (e.clientY - r.top) + 'px');
+}, { passive: true });
 </script>
 </body>
 </html>
