@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0e1116">
 <title>Airif</title>
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
@@ -30,7 +30,7 @@
   --code-bg:#0a0d12;--danger:#ff7b7b;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:radial-gradient(800px 380px at 85% -8%,var(--accent-soft),transparent 70%),var(--bg);color:var(--text);display:flex;flex-direction:column;height:100dvh;transition:background-color .25s,color .25s;font-size:16px;line-height:1.6}
 button,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -254,6 +254,11 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
   --g-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.16),inset 0 -12px 20px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.35);
   --deco:radial-gradient(540px 440px at 8% 6%,color-mix(in srgb,var(--glass) 62%,transparent),transparent 70%),radial-gradient(480px 480px at 94% 20%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,#ff6bd6) 55%,transparent),transparent 70%),radial-gradient(520px 420px at 50% 104%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,#ffb36b) 45%,transparent),transparent 70%);--deco-anim:blobs 18s ease-in-out infinite alternate}
 [data-theme=kaca] :is(.box,.chip,.ghost,#model,#themeMenu,#menu,.fcard,.tchip,.fext,.ic,#histBtn){background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),var(--g-fill);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow);color:var(--text)}
+[data-theme=kaca] :is(#histPanel,#prefPanel,#canvasPanel,#txtEd .box,#talkUI){background:radial-gradient(160px 120px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--glass) 14%,rgba(14,20,38,.62)),rgba(14,20,38,.5));border:1px solid rgba(255,255,255,.2);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),12px 0 40px rgba(0,0,0,.45)}
+[data-theme=kaca] .hist-head{background:rgba(255,255,255,.07);border-bottom-color:rgba(255,255,255,.16)}
+[data-theme=kaca] :is(.hist-head button,.navbtns button,.hist-sub button,.hrow,#histQ,#prefPanel textarea,#prefPanel input[type=text],#skAdd,#skFileBtn,#skUrlBtn,#prefBack){background:var(--g-fill);border:1px solid rgba(255,255,255,.2);color:var(--text);border-radius:14px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);transition:transform .5s cubic-bezier(.34,1.56,.64,1),filter .2s}
+[data-theme=kaca] :is(.hist-head button,.navbtns button,.hist-sub button,#skAdd,#skFileBtn,#skUrlBtn,#prefBack):active{transform:scale(.94);transition-duration:.1s}
+[data-theme=kaca] .navbtns button{margin-bottom:.35rem}
 [data-theme=kaca] .bubble{background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--glass) 58%,transparent),color-mix(in srgb,var(--glass) 30%,transparent));color:#fff;border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn){transition:transform .5s cubic-bezier(.34,1.56,.64,1),box-shadow .25s,filter .2s}   /* lepas: memantul seperti pegas */
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn):hover{filter:brightness(1.15)}
@@ -415,7 +420,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 </div>
 
 <div id="prefPanel" hidden>
-  <div class="hist-head"><b>Personalisasi</b><button id="prefClose" type="button" aria-label="Tutup">×</button></div>
+  <div class="hist-head"><button id="prefBack" type="button" aria-label="Kembali ke menu">‹ Kembali</button><b>Personalisasi</b><button id="prefClose" type="button" aria-label="Tutup">×</button></div>
   <div class="pbody">
     <label for="instr"><b>Instruksi pribadi</b></label>
     <textarea id="instr" rows="4" maxlength="1500" placeholder="Contoh: Panggil aku Arif. Jawab singkat dan santai."></textarea>
@@ -1586,6 +1591,7 @@ $('skFile').onchange = () => {
 };
 $('skUrlBtn').onclick = () => { const u = $('skUrl').value.trim(); if (u) importBusy($('skUrlBtn'), () => skillsFromGitHub(u)); };
 $('prefClose').onclick = () => { $('prefPanel').hidden = true; };
+$('prefBack').onclick = () => { $('prefPanel').hidden = true; histPanel.hidden = false; };
 const openPref = () => { renderSkills(); histPanel.hidden = true; $('prefPanel').hidden = false; };
 $('prefBtn').onclick = openPref;
 
@@ -1952,6 +1958,11 @@ document.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('button,.chip,.ghost,.ic,#model'); if (!b) return; const r = b.getBoundingClientRect();
   b.style.setProperty('--mx', (e.clientX - r.left) + 'px'); b.style.setProperty('--my', (e.clientY - r.top) + 'px');
 }, { passive: true });
+
+// Keyboard layar: pas ke tinggi yang terlihat, supaya header dan kolom ketik tidak terdorong
+(() => { const vv = window.visualViewport; if (!vv) return;
+  const fit = () => { document.body.style.height = vv.height + 'px'; window.scrollTo(0, 0); };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); })();
 </script>
 </body>
 </html>
