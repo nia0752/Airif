@@ -633,10 +633,10 @@ function speak(text, done) {
   speechSynthesis.speak(u);
 }
 
-function addReply(text) {
-  const md = document.createElement('div'); md.className = 'md';
-  renderMarkdown(md, text);
-  const row = addAI(md);
+function addReply(text, live) {   // live: baris yang tadi dipakai saat streaming, dipakai ulang supaya teks tidak hilang lalu muncul lagi
+  let row = live;
+  if (row) renderMarkdown(row.querySelector('.md'), text);
+  else { const md = document.createElement('div'); md.className = 'md'; renderMarkdown(md, text); row = addAI(md); }
   const acts = document.createElement('div'); acts.className = 'actions';
   const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = 'Salin';
   copy.onclick = () => navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Tersalin'; setTimeout(() => (copy.textContent = 'Salin'), 1500); });
@@ -1667,7 +1667,7 @@ async function readStream(res, live, wait) {
     }
   }
   if (raf) cancelAnimationFrame(raf);
-  if (row) row.remove();
+  if (out && row) out._row = row; else if (row) row.remove();
   return out || { error: 'Koneksi terputus sebelum jawaban selesai. Coba kirim ulang.' };
 }
 
@@ -1704,8 +1704,9 @@ async function ask(text, { voice = false, accepted, prefix = '', noTool = false 
     const data = (res.headers.get('content-type') || '').includes('event-stream') ? await readStream(res, tool !== 'music' && tool !== 'canvas', wait) : await res.json();
     wait.remove();
     if ('limit' in data) setQuota(data.used, data.limit);
-    if (!res.ok || data.error) { addError(data.error || 'Terjadi kesalahan.'); return null; }
-    if (data.unlocked) { ownerKey = text; store.set('airif-owner', text); setQuota(null, null); addReply(data.reply); return null; }
+    const liveRow = data._row; delete data._row;
+    if (!res.ok || data.error) { if (liveRow) liveRow.remove(); addError(data.error || 'Terjadi kesalahan.'); return null; }
+    if (data.unlocked) { ownerKey = text; store.set('airif-owner', text); setQuota(null, null); if (liveRow) liveRow.remove(); addReply(data.reply); return null; }
     if (data.warn) { const w = document.createElement('div'); w.textContent = data.warn; addAI(w, 'error'); }
     if (tool === 'music') {
       let spec;
@@ -1721,7 +1722,7 @@ async function ask(text, { voice = false, accepted, prefix = '', noTool = false 
       const ext = /^\s*<(!doctype|html)/i.test(body) ? 'html' : ({ javascript: 'js', python: 'py', typescript: 'ts', bash: 'sh', markdown: 'md' }[(m && m[1] || '').toLowerCase()] || (m && m[1]) || 'txt');
       openCanvas(body, 'canvas.' + ext.toLowerCase().replace(/[^a-z0-9]/g, ''));
     }
-    addReply(data.reply);
+    addReply(data.reply, liveRow);
     history.push({ role: 'user', text: prompt || '(lampiran)' }, { role: 'model', text: data.reply }); shows.push(text || '(lampiran)'); saveChat();
     return data.reply;
   } catch {
