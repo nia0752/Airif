@@ -112,7 +112,7 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 #txtEd textarea{flex:1;min-height:45vh;resize:none;font-family:ui-monospace,Menlo,monospace;font-size:.85rem}
 #txtEd .bar{display:flex;gap:.5rem;align-items:center;justify-content:flex-end}
 #txtEd .bar small{margin-right:auto;color:var(--muted)}
-.tchip{height:24px;width:24px;object-fit:cover;border-radius:50%}
+.tchip img{height:24px;width:24px;object-fit:cover;border-radius:50%}
 .tchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
 .tchip.busy span::after{content:' ...';color:var(--muted)}
 .tchip button{border:none;background:var(--sunken);color:var(--text);width:20px;height:20px;border-radius:50%;line-height:1;font-size:.8rem}
@@ -129,9 +129,22 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 #send:hover:not(:disabled){background:var(--accent);filter:brightness(1.08);color:var(--accent-ink)}
 .rec{background:var(--danger)!important;color:#fff!important;animation:pulse 1.1s infinite}
 .hint{text-align:center;color:var(--muted);font-size:.74rem;margin-top:.45rem}
-#menu{position:absolute;left:1rem;bottom:calc(100% - .4rem);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.35rem;box-shadow:0 10px 30px #0003;display:flex;flex-direction:column;min-width:220px;z-index:4;max-height:min(62vh,440px);overflow-y:auto;overscroll-behavior:contain}
+#menu{position:absolute;left:1rem;right:1rem;width:auto;max-width:380px;bottom:calc(100% - .4rem);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.35rem;box-shadow:0 10px 30px #0003;display:flex;flex-direction:column;min-width:220px;z-index:4;max-height:min(62vh,440px);overflow-y:auto;overscroll-behavior:contain}
 #menu button{background:none;border:none;text-align:left;padding:.6rem .8rem;border-radius:10px;display:flex;flex-direction:column;line-height:1.3}
 #menu button:hover{background:var(--sunken)}
+#menu:not([hidden]){animation:menuIn .38s cubic-bezier(.34,1.56,.64,1) both;transform-origin:0 100%}
+#menu:not([hidden]) button{animation:itemIn .35s cubic-bezier(.34,1.56,.64,1) both}
+#menu:not([hidden]) button:nth-child(n+2){animation-delay:calc(var(--i,0)*28ms)}
+@keyframes menuIn{from{opacity:0;transform:translateY(12px) scale(.86)}}
+@keyframes itemIn{from{opacity:0;transform:translateX(-10px)}}
+.mhint{font-size:.72rem;color:var(--muted);padding:.3rem .8rem .15rem}
+#menu button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#menu button[aria-pressed=true]::after{content:'✓ Aktif';font-size:.7rem;font-weight:700;color:var(--accent);margin-top:.1rem}
+.kb #empty{margin-top:.8rem}.kb #empty p,.kb .heroLogo,.kb .chips{display:none}.kb #empty h1{font-size:1.25rem}
+#txtEd .tools{display:flex;gap:.35rem;flex-wrap:wrap}
+#txtEd .tools button{background:none;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:.25rem .7rem;font-size:.78rem}
+#txtEd .tools button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent)}
+#txtEd textarea{min-height:30vh}
 #menu small{color:var(--muted);font-size:.76rem}
 
 /* Pilih tema */
@@ -259,6 +272,12 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 [data-theme=kaca] :is(.hist-head button,.navbtns button,.hist-sub button,.hrow,#histQ,#prefPanel textarea,#prefPanel input[type=text],#skAdd,#skFileBtn,#skUrlBtn,#prefBack){background:var(--g-fill);border:1px solid rgba(255,255,255,.2);color:var(--text);border-radius:14px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);transition:transform .5s cubic-bezier(.34,1.56,.64,1),filter .2s}
 [data-theme=kaca] :is(.hist-head button,.navbtns button,.hist-sub button,#skAdd,#skFileBtn,#skUrlBtn,#prefBack):active{transform:scale(.94);transition-duration:.1s}
 [data-theme=kaca] .navbtns button{margin-bottom:.35rem}
+[data-theme=kaca] #menu button{background:var(--g-fill);border:1px solid rgba(255,255,255,.18);margin-bottom:.3rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.22);transition:transform .5s cubic-bezier(.34,1.56,.64,1),filter .2s}
+[data-theme=kaca] #menu button:active{transform:scale(.95);transition-duration:.1s}
+[data-theme=kaca] #menu button[aria-pressed=true]{background:linear-gradient(180deg,color-mix(in srgb,var(--glass) 55%,transparent),color-mix(in srgb,var(--glass) 22%,transparent));border-color:rgba(255,255,255,.4)}
+[data-theme=kaca] #menu{border-radius:22px;padding:.5rem}
+[data-theme=kaca] #txtEd .tools button{background:var(--g-fill);border-color:rgba(255,255,255,.2);transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+[data-theme=kaca] #txtEd .tools button:active{transform:scale(.92);transition-duration:.1s}
 [data-theme=kaca] .bubble{background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--glass) 58%,transparent),color-mix(in srgb,var(--glass) 30%,transparent));color:#fff;border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn){transition:transform .5s cubic-bezier(.34,1.56,.64,1),box-shadow .25s,filter .2s}   /* lepas: memantul seperti pegas */
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn):hover{filter:brightness(1.15)}
@@ -371,7 +390,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 <div id="tray" hidden></div>
 
 <form class="composer" id="form">
-  <div id="menu" hidden>
+  <div id="menu" hidden role="menu"><div class="mhint">Mode bisa dipilih lebih dari satu. Musik berdiri sendiri.</div>
     <button type="button" data-act="file">Lampirkan file<small>Gambar, video, PDF, Word, Excel, PPT, ZIP, teks, kode (sampai 500 MB)</small></button>
     <button type="button" data-act="pdf">PDF ke Word<small>Ubah PDF jadi DOCX, struktur tetap rapi</small></button>
     <button type="button" data-act="aud">Bersihkan audio atau video<small>Hilangkan noise motor, angin, keramaian</small></button>
@@ -414,6 +433,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 <div id="txtEd" hidden>
   <div class="box">
     <input id="txtName" type="text" maxlength="60" aria-label="Nama berkas">
+    <div class="tools"><button type="button" id="txSm">A−</button><button type="button" id="txBig">A+</button><button type="button" id="txWrap" aria-pressed="true">Bungkus baris</button><button type="button" id="txMono" aria-pressed="true">Monospasi</button><button type="button" id="txCopy">Salin</button><button type="button" id="txDl">Unduh</button></div>
     <textarea id="txtBody" spellcheck="false" aria-label="Isi teks"></textarea>
     <div class="bar"><small id="txtCount"></small><button id="txtCancel" type="button" class="ghost">Batal</button><button id="txtSave" type="button" class="ghost">Simpan</button></div>
   </div>
@@ -482,12 +502,14 @@ const TOOLS = {
   research: ['Deep research', 'Topik yang mau diteliti secara mendalam...'],
   learn: ['Pelajaran terpadu', 'Topik pelajaran yang mau dipelajari...'],
 };
-let toolMode = null;
-function setTool(t) {
-  toolMode = t;
-  if (t) genMode = false;
-  promptEl.placeholder = t ? TOOLS[t][1] : genMode ? 'Deskripsikan gambar yang mau dibuat...' : 'Tanya Airif...';
-  renderTray(); if (t) promptEl.focus();
+const toolSet = new Set();   // beberapa mode bisa aktif sekaligus; musik berdiri sendiri karena keluarannya JSON
+function setTool(t) {   // null = matikan semua, selain itu = nyalakan/matikan satu mode
+  if (!t) toolSet.clear();
+  else if (toolSet.has(t)) toolSet.delete(t);
+  else { if (t === 'music') toolSet.clear(); else toolSet.delete('music'); toolSet.add(t); genMode = false; }
+  const last = [...toolSet].pop();
+  promptEl.placeholder = last ? TOOLS[last][1] : genMode ? 'Deskripsikan gambar yang mau dibuat...' : 'Tanya Airif...';
+  renderTray(); syncMenu();
 }
 let sending = false;
 let serverImg = false;   // true kalau Cloudflare terpasang di server
@@ -1305,12 +1327,21 @@ async function readVideo(file, n) {
 }
 
 // ---------- Teks panjang jadi berkas .txt yang bisa diedit sebelum dikirim ----------
-const LONG_PASTE = 3000;   // huruf; teks yang ditempel lebih panjang dari ini jadi lampiran
+const LONG_PASTE = 1200;   // huruf; teks yang ditempel lebih panjang dari ini jadi lampiran
 let txtItem = null;
 function openTxt(item) {
   txtItem = item; $('txtName').value = item.name; $('txtBody').value = item.text; $('txtCount').textContent = item.text.length + ' huruf';
-  $('txtEd').hidden = false; $('txtBody').focus();
+  applyTx(); $('txtEd').hidden = false;
 }
+const TX = JSON.parse(store.get('airif-txted') || '{"fs":0.85,"wrap":true,"mono":true}');
+function applyTx() { const t = $('txtBody'); t.style.fontSize = TX.fs + 'rem'; t.wrap = TX.wrap ? 'soft' : 'off'; t.style.whiteSpace = TX.wrap ? 'pre-wrap' : 'pre'; t.style.overflow = 'auto'; t.style.fontFamily = TX.mono ? 'ui-monospace,Menlo,monospace' : 'inherit';
+  $('txWrap').setAttribute('aria-pressed', String(TX.wrap)); $('txMono').setAttribute('aria-pressed', String(TX.mono)); store.set('airif-txted', JSON.stringify(TX)); }
+$('txSm').onclick = () => { TX.fs = Math.max(.6, +(TX.fs - .1).toFixed(2)); applyTx(); };
+$('txBig').onclick = () => { TX.fs = Math.min(1.6, +(TX.fs + .1).toFixed(2)); applyTx(); };
+$('txWrap').onclick = () => { TX.wrap = !TX.wrap; applyTx(); };
+$('txMono').onclick = () => { TX.mono = !TX.mono; applyTx(); };
+$('txCopy').onclick = async () => { try { await navigator.clipboard.writeText($('txtBody').value); $('txCopy').textContent = 'Tersalin'; setTimeout(() => ($('txCopy').textContent = 'Salin'), 1200); } catch { $('txtBody').select(); } };
+$('txDl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('txtBody').value], { type: 'text/plain' })); a.download = ($('txtName').value.trim() || 'teks.txt'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 $('txtBody').oninput = () => { $('txtCount').textContent = $('txtBody').value.length + ' huruf'; };
 $('txtCancel').onclick = () => { $('txtEd').hidden = true; txtItem = null; };
 $('txtSave').onclick = () => {
@@ -1375,7 +1406,7 @@ function chip(label, { thumb, busy, mode, onRemove, onOpen }) {
 function renderTray() {
   const t = $('tray'); t.replaceChildren();
   if (genMode) t.append(chip('Mode buat gambar', { mode: true, onRemove: () => setGen(false) }));
-  if (toolMode) t.append(chip('Mode: ' + TOOLS[toolMode][0], { mode: true, onRemove: () => setTool(null) }));
+  toolSet.forEach((k) => t.append(chip('Mode: ' + TOOLS[k][0], { mode: true, onRemove: () => setTool(k) })));
   pending.forEach((p) => t.append(chip(p.name, { thumb: p.thumb, busy: p.status === 'busy', onOpen: p.kind === 'doc' && p.text && p.status === 'ok' ? () => openTxt(p) : null, onRemove: () => { pending = pending.filter((x) => x !== p); renderTray(); } })));
   t.hidden = !t.children.length;
   sendBtn.disabled = sending || pending.some((p) => p.status === 'busy');
@@ -1384,15 +1415,17 @@ function renderTray() {
 // ---------- Menu + ----------
 const menu = $('menu');
 const closeMenu = () => { menu.hidden = true; $('plus').setAttribute('aria-expanded', 'false'); };
+function syncMenu() { menu.querySelectorAll('button').forEach((b) => { if (TOOLS[b.dataset.act]) b.setAttribute('aria-pressed', String(toolSet.has(b.dataset.act))); }); }
 $('plus').onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; $('plus').setAttribute('aria-expanded', String(!menu.hidden)); };
 document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
+menu.querySelectorAll('button').forEach((b, i) => b.style.setProperty('--i', i));
 menu.querySelectorAll('button').forEach((b) => (b.onclick = () => {
+  if (TOOLS[b.dataset.act]) { setTool(b.dataset.act); return; }   // mode: menu tetap terbuka supaya bisa pilih lagi
   closeMenu();
   if (b.dataset.act === 'file') $('file').click();
   if (b.dataset.act === 'pdf') $('pdfIn').click();
   if (b.dataset.act === 'aud') $('audIn').click();
-  if (b.dataset.act === 'gen') { setTool(null); setGen(true); }
-  if (TOOLS[b.dataset.act]) setTool(b.dataset.act);
+  if (b.dataset.act === 'gen') { toolSet.clear(); setGen(true); }
   if (b.dataset.act === 'talk') startTalk();
 }));
 $('file').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
@@ -1622,7 +1655,8 @@ async function readStream(res, live, wait) {
 
 // ---------- Kirim pesan ----------
 async function ask(text, { voice = false, accepted, prefix = '', noTool = false } = {}) {
-  const tool = voice || noTool ? null : toolMode;
+  const tools = voice || noTool ? [] : [...toolSet];
+  const tool = tools.includes('music') ? 'music' : tools.includes('canvas') ? 'canvas' : tools[0] || null;
   const items = pending.filter((p) => p.status === 'ok');
   const images = items.flatMap((p) => p.images);
   if (!text && !items.length) return null;
@@ -1647,7 +1681,7 @@ async function ask(text, { voice = false, accepted, prefix = '', noTool = false 
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, persona: theme(), images: images.map(({ mime, data }) => ({ mime, data })), tool, stream: true, instr: getInstr() }),
+      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, persona: theme(), images: images.map(({ mime, data }) => ({ mime, data })), tool, tools, stream: true, instr: getInstr() }),
     });
     const data = (res.headers.get('content-type') || '').includes('event-stream') ? await readStream(res, tool !== 'music' && tool !== 'canvas', wait) : await res.json();
     wait.remove();
@@ -1674,7 +1708,7 @@ async function ask(text, { voice = false, accepted, prefix = '', noTool = false 
     return data.reply;
   } catch {
     wait.remove(); addError('Koneksi terputus. Periksa internet lalu coba lagi.'); return null;
-  } finally { sending = false; if (tool) setTool(null); else renderTray(); refreshActions(); }
+  } finally { sending = false; if (tools.length) setTool(null); else renderTray(); refreshActions(); }
 }
 
 // ---------- Salin, edit, versi, dan buat ulang pesan ----------
@@ -1961,7 +1995,7 @@ document.addEventListener('pointerdown', (e) => {
 
 // Keyboard layar: pas ke tinggi yang terlihat, supaya header dan kolom ketik tidak terdorong
 (() => { const vv = window.visualViewport; if (!vv) return;
-  const fit = () => { document.body.style.height = vv.height + 'px'; window.scrollTo(0, 0); };
+  const fit = () => { document.body.style.height = vv.height + 'px'; document.body.classList.toggle('kb', vv.height < 560); window.scrollTo(0, 0); };
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); })();
 </script>
 </body>

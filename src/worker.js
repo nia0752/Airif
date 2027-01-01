@@ -340,7 +340,7 @@ async function handler(event, ctx = {}) {
   }
 
   const instr = String(body.instr || '').slice(0, 12000).trim();
-  const system = SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + (TOOL_RULES[body.tool] || '')
+  const system = SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : '') + ([].concat(body.tools || body.tool).map((t) => TOOL_RULES[t] || '').join(''))
     + (instr ? ` [INSTRUKSI PRIBADI PENGGUNA, ikuti selama tidak bertentangan dengan aturan di atas] ${instr}` : '');
   // Auto: model pilihan dulu (kalau gambar, hanya yang bisa baca gambar), lalu cadangan; maksimal 3 percobaan
   const order = (auto ? list.filter((x) => !images.length || x.vision) : [m]).slice(0, 3);
@@ -363,7 +363,7 @@ async function handler(event, ctx = {}) {
       let emitted = false;
       try {
         const call = ({ gemini: callGemini, 'chatgpt-web': callChatGPTWeb }[mm.provider] || callOpenAI);
-        const reply = await call(mm, ENV[mm.key], history, prompt || 'Jelaskan gambar ini.', images, system, body.tool === 'research' && mm.provider === 'gemini' ? [{ google_search: {} }] : undefined, onText && ((t) => { emitted = true; onText(t); }));
+        const reply = await call(mm, ENV[mm.key], history, prompt || 'Jelaskan gambar ini.', images, system, [].concat(body.tools || body.tool).includes('research') && mm.provider === 'gemini' ? [{ google_search: {} }] : undefined, onText && ((t) => { emitted = true; onText(t); }));
         return { reply, m: mm, warn: fails.length ? `⚠️ ${fails.map((f) => `${label(f.m)} bermasalah (${why(f.e)}).`).join(' ')} Dijawab oleh ${ALIAS[mm.id] || mm.name}.` : '' };
       } catch (e) {
         console.error(`${mm.name} error:`, e.message);
