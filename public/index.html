@@ -278,7 +278,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 [data-theme=kaca] #menu{border-radius:22px;padding:.5rem}
 [data-theme=kaca] #txtEd .tools button{background:var(--g-fill);border-color:rgba(255,255,255,.2);transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
 [data-theme=kaca] #txtEd .tools button:active{transform:scale(.92);transition-duration:.1s}
-[data-theme=kaca] .bubble{background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--glass) 58%,transparent),color-mix(in srgb,var(--glass) 30%,transparent));color:#fff;border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
+[data-theme=kaca] .bubble{background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--glass) 58%,transparent),color-mix(in srgb,var(--glass) 30%,transparent));color:var(--glass-ink,#fff);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn){transition:transform .5s cubic-bezier(.34,1.56,.64,1),box-shadow .25s,filter .2s}   /* lepas: memantul seperti pegas */
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn):hover{filter:brightness(1.15)}
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn):active{--sheen:.5;transform:scale(.94);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(255,255,255,.12),0 3px 10px rgba(0,0,0,.35);transition-duration:.1s}
@@ -1983,6 +1983,7 @@ const GLASS = ['#7aa2ff', '#ff7ab8', '#6ee7b7', '#ffb86b', '#c084fc'];
 $('themeMenu').insertAdjacentHTML('beforeend', `<div id="glassCtl"><span>Warna kaca</span><input type="color" id="glassColor" aria-label="Warna kaca">${GLASS.map((c) => `<button type="button" class="sw" data-c="${c}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</div>`);
 function applyGlass(hex) {
   if (!/^#[0-9a-f]{6}$/i.test(hex || '')) hex = GLASS[0];
+  const v = parseInt(hex.slice(1), 16); document.documentElement.style.setProperty('--glass-ink', (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255 > 0.62 ? '#06101f' : '#fff');
   document.documentElement.style.setProperty('--glass', hex); $('glassColor').value = hex;
 }
 applyGlass(store.get('airif-glass'));

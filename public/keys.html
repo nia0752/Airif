@@ -11,21 +11,30 @@
 :root{--glass:#7aa2ff;--glass-ink:#06101f;--bg:#090d18;--line:rgba(255,255,255,.2);--text:#f4f7ff;--muted:#a9b4cf;--accent:color-mix(in srgb,var(--glass) 55%,#fff);--warn:#f5c26b;--danger:#ff9a9a;--r:22px;
   --g-blur:blur(26px) saturate(180%);
   --g-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.16),inset 0 -12px 20px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.35);
-  --g-fill:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.05))}
+  --g-fill:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.05));
+  --bd:rgba(255,255,255,.22);--bdf:rgba(255,255,255,.16);--inbg:rgba(0,0,0,.28);--track:rgba(0,0,0,.3);--navbg:rgba(255,255,255,.06);--blob:1;
+  --lens:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.12));--lensin:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.28)}
+/* Mode terang: dipakai tema chat yang terang, atau kalau warna kaca putih */
+:root[data-mode=light]{--text:#141a28;--muted:#586177;--line:rgba(20,30,60,.14);--danger:#c0392b;--warn:#9a6200;--accent:color-mix(in srgb,var(--glass) 38%,#000);
+  --g-fill:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.6));
+  --g-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.7),0 10px 28px rgba(30,40,80,.13);
+  --bd:rgba(20,30,60,.13);--bdf:rgba(20,30,60,.1);--inbg:rgba(255,255,255,.8);--track:rgba(20,30,60,.1);--navbg:rgba(255,255,255,.6);--blob:.55;
+  --lens:linear-gradient(180deg,#fff,rgba(255,255,255,.7));--lensin:inset 0 1px 0 #fff,0 2px 8px rgba(30,40,80,.15)}
+:root[data-mode=light] option{background:#fff;color:#141a28}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
-body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(540px 440px at 8% 6%,color-mix(in srgb,var(--glass) 62%,transparent),transparent 70%),radial-gradient(480px 480px at 94% 20%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,#ff6bd6) 55%,transparent),transparent 70%),radial-gradient(520px 420px at 50% 104%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,#ffb36b) 45%,transparent),transparent 70%)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:var(--blob);
+  background:radial-gradient(540px 440px at 8% 6%,color-mix(in srgb,var(--glass) 62%,transparent),transparent 70%),radial-gradient(480px 480px at 94% 20%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,var(--g2,#ff6bd6)) 55%,transparent),transparent 70%),radial-gradient(520px 420px at 50% 104%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,var(--g3,#ffb36b)) 45%,transparent),transparent 70%)}
 .mono,code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 main{max-width:880px;margin:0 auto;padding:16px 16px 48px}
 a{color:var(--accent)}
 header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0 16px}
 header.top h1{font-size:24px;margin:0;font-weight:600;flex:1}
-.back{display:inline-flex;align-items:center;gap:6px;color:var(--text);text-decoration:none;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;background:var(--g-fill);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow);transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--text);text-decoration:none;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;background:var(--g-fill);border:1px solid var(--bd);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow);transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
 .back:active{transform:scale(.94);transition-duration:.1s}
 .back:hover{filter:brightness(1.15)}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;color:var(--text);border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:9px 16px;
+button{cursor:pointer;color:var(--text);border:1px solid var(--bd);border-radius:999px;padding:9px 16px;
   background:radial-gradient(120px 90px at var(--mx,50%) var(--my,-30%),rgba(255,255,255,var(--sheen,0)),transparent 70%),var(--g-fill);
   -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
 button:hover:not(:disabled){filter:brightness(1.15)}
@@ -35,28 +44,28 @@ button.pri{color:var(--glass-ink);font-weight:600;border-color:rgba(255,255,255,
 button.dng{color:var(--danger)}
 button:disabled{opacity:.5;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input,select{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:14px;padding:9px 14px;width:100%;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+input,select{background:var(--inbg);border:1px solid var(--line);border-radius:14px;padding:9px 14px;width:100%;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
 option{background:#141a2b;color:#f4f7ff}
 input[type=color]{width:38px;height:38px;padding:3px;border-radius:50%;cursor:pointer;flex:none}
 label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
-nav.tabs{position:relative;display:flex;gap:2px;padding:4px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow);overflow-x:auto;margin-bottom:16px;width:fit-content;max-width:100%}
+nav.tabs{position:relative;display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--navbg);border:1px solid var(--bdf);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow);overflow-x:auto;margin-bottom:16px;width:fit-content;max-width:100%}
 nav.tabs button{position:relative;z-index:1;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--muted);padding:8px 16px;white-space:nowrap}
 nav.tabs button[aria-selected=true]{color:var(--text);font-weight:600}
 nav.tabs button:active:not(:disabled){box-shadow:none;transform:scale(.92)}
-.lens{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:999px;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.28),0 6px 16px rgba(0,0,0,.3)}
-.card{background:var(--g-fill);border:1px solid rgba(255,255,255,.16);border-radius:var(--r);padding:16px;margin-bottom:12px;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
+.lens{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:999px;pointer-events:none;background:var(--lens);box-shadow:var(--lensin),0 6px 16px rgba(0,0,0,.3)}
+.card{background:var(--g-fill);border:1px solid var(--bdf);border-radius:var(--r);padding:16px;margin-bottom:12px;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .grow{flex:1;min-width:0}
 .muted{color:var(--muted);font-size:13px}
 .badge{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line)}
-.badge.t-pro,.badge.t-max,.badge.t-ultra{background:color-mix(in srgb,var(--glass) 28%,transparent);border-color:color-mix(in srgb,var(--glass) 70%,#fff);color:#fff}
-.bar{height:8px;background:rgba(0,0,0,.3);border-radius:99px;overflow:hidden;margin:6px 0;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.badge.t-pro,.badge.t-max,.badge.t-ultra{background:color-mix(in srgb,var(--glass) 28%,transparent);border-color:color-mix(in srgb,var(--glass) 70%,#fff);color:var(--text)}
+.bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden;margin:6px 0;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
 .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--glass) 70%,#fff),var(--glass))}
 .bar.full i{background:var(--danger)}
 .keyname{font-size:18px;font-weight:600}
 .warn{border-color:var(--warn)}
 .fresh{border-color:color-mix(in srgb,var(--glass) 70%,#fff)}
-.fresh .mono{word-break:break-all;background:rgba(0,0,0,.3);padding:10px;border-radius:14px;display:block;margin:8px 0}
+.fresh .mono{word-break:break-all;background:var(--track);padding:10px;border-radius:14px;display:block;margin:8px 0}
 .err{color:var(--danger);font-size:13px;min-height:1.2em;margin-top:8px}
 .ok{color:var(--accent);font-size:13px}
 .tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
@@ -78,7 +87,7 @@ a:has(>button){text-decoration:none}
   .lens{transition:left .5s cubic-bezier(.34,1.3,.64,1),width .5s cubic-bezier(.34,1.3,.64,1)}
   .page{animation:pg .22s ease-out}@keyframes pg{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 }
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,button,nav.tabs{background:#1a2136}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,button,nav.tabs{background:#1a2136}:root[data-mode=light] :is(.card,button,nav.tabs){background:#fff}}
 </style>
 </head>
 <body>
@@ -292,15 +301,27 @@ async function ownerBody(box) {
   } catch (e) { box.append(h('div', { class: 'err' }, e.message)); }
 }
 // Warna kaca: disimpan di browser dan dipakai juga oleh tema Liquid Glass di chat
-function applyGlass(hex) {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) hex = '#7aa2ff';
+// Halaman ini mengikuti tema chat. [warna, gelap?, latar]. Warna kaca pilihan disimpan per tema (tema kaca memakai airif-glass, sama dengan chat).
+const TH = { zamrud: ['#0b8f7e', 0, '#eef6f3'], laut: ['#0a79b8', 0, '#eaf4fa'], pink: ['#d9618a', 0, '#fdf0f4'], lavender: ['#7a5ce0', 0, '#f3f0fc'], sunset: ['#e0661f', 0, '#fff4ec'], malam: ['#35c2a8', 1, '#0e1116'], ungu: ['#9b4dff', 1, '#130a24'], kaca: ['#7aa2ff', 1, '#090d18'] };
+let th = 'zamrud'; try { th = localStorage.getItem('airif-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'malam' : 'zamrud'); } catch { /* penyimpanan dimatikan */ }
+if (!TH[th]) th = 'zamrud';
+const gkey = th === 'kaca' ? 'airif-glass' : 'airif-glass-' + th;
+function applyGlass(pick) {
+  const [ac, dk, bg] = TH[th], ok = /^#[0-9a-f]{6}$/i.test(pick), hex = ok ? pick : ac;
   const n = parseInt(hex.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-  document.documentElement.style.setProperty('--glass', hex); document.documentElement.style.setProperty('--glass-ink', lum > 0.62 ? '#06101f' : '#ffffff');
+  let dark = !!dk, bgc = bg;
+  if (ok && lum > 0.85) { dark = false; bgc = '#f7f8fb'; }        // putih: halaman ikut putih
+  else if (ok && lum < 0.15) { dark = true; bgc = '#06080d'; }    // hitam: halaman ikut gelap
+  const r = document.documentElement;
+  const ext = ok && (lum > 0.85 || lum < 0.15);   // putih atau hitam: bercak latar jadi abu-abu, bukan pink dan oranye
+  r.style.setProperty('--g2', ext ? (lum > 0.5 ? '#dfe3ee' : '#7d869c') : '#ff6bd6'); r.style.setProperty('--g3', ext ? (lum > 0.5 ? '#eef0f6' : '#4a526a') : '#ffb36b');
+  r.dataset.mode = dark ? 'dark' : 'light';
+  r.style.setProperty('--bg', bgc); r.style.setProperty('--glass', hex); r.style.setProperty('--glass-ink', lum > 0.62 ? '#06101f' : '#ffffff');
   $('#glassPick').value = hex;
 }
-let gl = null; try { gl = localStorage.getItem('airif-glass'); } catch { /* penyimpanan dimatikan */ }
+let gl = null; try { gl = localStorage.getItem(gkey); } catch { /* penyimpanan dimatikan */ }
 applyGlass(gl);
-$('#glassPick').oninput = (e) => { applyGlass(e.target.value); try { localStorage.setItem('airif-glass', e.target.value); } catch { /* abaikan */ } };
+$('#glassPick').oninput = (e) => { applyGlass(e.target.value); try { localStorage.setItem(gkey, e.target.value); } catch { /* abaikan */ } };
 document.addEventListener('pointerdown', (e) => {   // kilau mengikuti titik sentuh
   const b = e.target.closest('button'); if (!b) return; const r = b.getBoundingClientRect();
   b.style.setProperty('--mx', (e.clientX - r.left) + 'px'); b.style.setProperty('--my', (e.clientY - r.top) + 'px');
