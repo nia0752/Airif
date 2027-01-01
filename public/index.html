@@ -267,11 +267,11 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
   --g-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.16),inset 0 -12px 20px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.35);
   --deco:radial-gradient(540px 440px at 8% 6%,color-mix(in srgb,var(--glass) 62%,transparent),transparent 70%),radial-gradient(480px 480px at 94% 20%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,var(--g2,#ff6bd6)) 55%,transparent),transparent 70%),radial-gradient(520px 420px at 50% 104%,color-mix(in srgb,color-mix(in srgb,var(--glass) 40%,var(--g3,#ffb36b)) 45%,transparent),transparent 70%);--deco-anim:blobs 18s ease-in-out infinite alternate}
 /* warna kaca putih: chat ikut terang; hitam: chat makin gelap */
-html[data-theme=kaca][data-gm=light]{--bg:#f7f8fb;--surface:#fff;--sunken:rgba(20,30,60,.06);--line:rgba(20,30,60,.14);--text:#141a28;--muted:#586177;--accent:color-mix(in srgb,var(--glass) 38%,#000);--accent-ink:#fff;--accent-soft:rgba(20,30,60,.08);--danger:#c0392b;
-  --g-fill:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.6));--g-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.7),0 10px 28px rgba(30,40,80,.13)}
+html[data-theme=kaca][data-gm=light]{--bg:#f1f4fb;--surface:#fff;--sunken:rgba(20,30,60,.06);--line:rgba(20,30,60,.14);--text:#141a28;--muted:#586177;--accent:color-mix(in srgb,var(--glass) 38%,#000);--accent-ink:#fff;--accent-soft:rgba(20,30,60,.08);--danger:#c0392b;
+  --g-fill:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.34));--g-shadow:inset 0 1.5px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.85),inset 0 -14px 22px rgba(110,130,185,.16),0 1px 2px rgba(40,55,100,.14),0 18px 40px rgba(40,55,100,.22)}
 html[data-theme=kaca][data-gm=dark]{--bg:#06080d;--surface:#0d1018}
-html[data-theme=kaca][data-gm=light] :is(.box,.chip,.ghost,#model,#themeMenu,#menu,.fcard,.tchip,.fext,.ic,#histBtn,.bubble,#menu button,.hist-head button,.navbtns button,#histQ,#prefPanel textarea,#prefPanel input[type=text],#skAdd,#skFileBtn,#skUrlBtn,#prefBack,#txtEd .tools button){border-color:rgba(20,30,60,.13)}
-html[data-theme=kaca][data-gm=light] :is(#histPanel,#prefPanel,#canvasPanel,#txtEd .box,#talkUI){background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.72));border-color:rgba(20,30,60,.12);box-shadow:inset 0 1px 0 #fff,12px 0 40px rgba(30,40,80,.18)}
+html[data-theme=kaca][data-gm=light] :is(.box,.chip,.ghost,#model,#themeMenu,#menu,.fcard,.tchip,.fext,.ic,#histBtn,.bubble,#menu button,.hist-head button,.navbtns button,#histQ,#prefPanel textarea,#prefPanel input[type=text],#skAdd,#skFileBtn,#skUrlBtn,#prefBack,#txtEd .tools button){border-color:rgba(60,80,130,.2)}
+html[data-theme=kaca][data-gm=light] :is(#histPanel,#prefPanel,#canvasPanel,#txtEd .box,#talkUI){background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.72));border-color:rgba(20,30,60,.12);box-shadow:inset 0 1.5px 0 #fff,14px 0 44px rgba(40,55,100,.28)}
 html[data-theme=kaca][data-gm=light] header{background:rgba(255,255,255,.6);border-bottom-color:rgba(20,30,60,.1)}
 html[data-theme=kaca][data-gm=light] .hist-head{background:rgba(20,30,60,.05);border-bottom-color:rgba(20,30,60,.1)}
 html[data-theme=kaca][data-gm=light] #menu button[aria-pressed=true]{color:var(--text)}
@@ -1995,7 +1995,7 @@ function applyGlass(hex) {
   const v = parseInt(hex.slice(1), 16); document.documentElement.style.setProperty('--glass-ink', (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255 > 0.62 ? '#06101f' : '#fff');
   const l = (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255, R = document.documentElement, ext = l > 0.85 || l < 0.15;
   R.dataset.gm = l > 0.85 ? 'light' : l < 0.15 ? 'dark' : '';
-  R.style.setProperty('--g2', ext ? (l > 0.5 ? '#dfe3ee' : '#7d869c') : '#ff6bd6'); R.style.setProperty('--g3', ext ? (l > 0.5 ? '#eef0f6' : '#4a526a') : '#ffb36b');
+  R.style.setProperty('--g2', ext ? (l > 0.5 ? '#c4d0ee' : '#7d869c') : '#ff6bd6'); R.style.setProperty('--g3', ext ? (l > 0.5 ? '#e2d6f2' : '#4a526a') : '#ffb36b');
   document.documentElement.style.setProperty('--glass', hex); $('glassColor').value = hex;
 }
 applyGlass(store.get('airif-glass'));

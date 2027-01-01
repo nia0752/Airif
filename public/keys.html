@@ -16,9 +16,9 @@
   --lens:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.12));--lensin:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.28)}
 /* Mode terang: dipakai tema chat yang terang, atau kalau warna kaca putih */
 :root[data-mode=light]{--text:#141a28;--muted:#586177;--line:rgba(20,30,60,.14);--danger:#c0392b;--warn:#9a6200;--accent:color-mix(in srgb,var(--glass) 38%,#000);
-  --g-fill:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.6));
-  --g-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.7),0 10px 28px rgba(30,40,80,.13);
-  --bd:rgba(20,30,60,.13);--bdf:rgba(20,30,60,.1);--inbg:rgba(255,255,255,.8);--track:rgba(20,30,60,.1);--navbg:rgba(255,255,255,.6);--blob:.55;
+  --g-fill:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.34));
+  --g-shadow:inset 0 1.5px 0 #fff,inset 0 0 0 1px rgba(255,255,255,.85),inset 0 -14px 22px rgba(110,130,185,.16),0 1px 2px rgba(40,55,100,.14),0 18px 40px rgba(40,55,100,.22);
+  --bd:rgba(60,80,130,.2);--bdf:rgba(60,80,130,.16);--inbg:rgba(255,255,255,.8);--track:rgba(20,30,60,.1);--navbg:rgba(255,255,255,.6);--blob:1;
   --lens:linear-gradient(180deg,#fff,rgba(255,255,255,.7));--lensin:inset 0 1px 0 #fff,0 2px 8px rgba(30,40,80,.15)}
 :root[data-mode=light] option{background:#fff;color:#141a28}
 *{box-sizing:border-box}
@@ -310,11 +310,11 @@ function applyGlass(pick) {
   const [ac, dk, bg] = TH[th], ok = /^#[0-9a-f]{6}$/i.test(pick), hex = ok ? pick : ac;
   const n = parseInt(hex.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
   let dark = !!dk, bgc = bg;
-  if (ok && lum > 0.85) { dark = false; bgc = '#f7f8fb'; }        // putih: halaman ikut putih
+  if (ok && lum > 0.85) { dark = false; bgc = '#f1f4fb'; }        // putih: halaman ikut putih
   else if (ok && lum < 0.15) { dark = true; bgc = '#06080d'; }    // hitam: halaman ikut gelap
   const r = document.documentElement;
   const ext = ok && (lum > 0.85 || lum < 0.15);   // putih atau hitam: bercak latar jadi abu-abu, bukan pink dan oranye
-  r.style.setProperty('--g2', ext ? (lum > 0.5 ? '#dfe3ee' : '#7d869c') : '#ff6bd6'); r.style.setProperty('--g3', ext ? (lum > 0.5 ? '#eef0f6' : '#4a526a') : '#ffb36b');
+  r.style.setProperty('--g2', ext ? (lum > 0.5 ? '#c4d0ee' : '#7d869c') : '#ff6bd6'); r.style.setProperty('--g3', ext ? (lum > 0.5 ? '#e2d6f2' : '#4a526a') : '#ffb36b');
   r.dataset.mode = dark ? 'dark' : 'light';
   r.style.setProperty('--bg', bgc); r.style.setProperty('--glass', hex); r.style.setProperty('--glass-ink', lum > 0.62 ? '#06101f' : '#ffffff');
   $('#glassPick').value = hex;
