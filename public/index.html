@@ -293,6 +293,15 @@ html[data-theme=kaca][data-gm=light] #menu button[aria-pressed=true]{color:var(-
 [data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn):active{--sheen:.5;transform:scale(.94);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(255,255,255,.12),0 3px 10px rgba(0,0,0,.35);transition-duration:.1s}
 [data-theme=kaca] header{background:rgba(9,13,24,.55);-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom-color:rgba(255,255,255,.12)}   /* header tanpa blur sendiri, supaya kaca menu di dalamnya bisa mengaburkan isi halaman */
 [data-theme=kaca] .heroLogo{box-shadow:0 0 40px color-mix(in srgb,var(--glass) 55%,transparent)}
+/* Ringan: benda kecil tidak perlu blur sendiri (latar di belakangnya sudah mulus), blur cukup di panel besar. Animasi latar berhenti saat layar disentuh, digulir, atau mengetik. */
+[data-theme=kaca] :is(.chip,.ghost,.ic,#model,.fext,.tchip,#histBtn,.bubble,.fcard,#menu button,.hist-head button,.navbtns button,.hist-sub button,#histQ,#prefPanel textarea,#prefPanel input[type=text],#skAdd,#skFileBtn,#skUrlBtn,#prefBack,#txtEd .tools button){-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-theme=kaca] body::before{will-change:transform}
+html.still body::before{animation-play-state:paused}
+html.lite[data-theme=kaca] *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lite[data-theme=kaca]{--g-fill:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.1))}
+html.lite[data-theme=kaca] body::before{animation:none!important}
+button,a,summary,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#chat{overscroll-behavior:contain}
 @media (prefers-reduced-motion:reduce){[data-theme=kaca] *{transition:none!important}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){[data-theme=kaca] :is(.box,.chip,.ghost,#model,#themeMenu,#menu,.fcard,.tchip,.fext,.ic,#histBtn,.bubble){background:#1d2540}}
 #glassCtl{display:none;grid-column:1/-1;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem .2rem 0;border-top:1px solid var(--line);margin-top:.3rem;font-size:.75rem;color:var(--muted)}
@@ -2007,6 +2016,15 @@ document.addEventListener('pointerdown', (e) => {
 }, { passive: true });
 
 // Keyboard layar: pas ke tinggi yang terlihat, supaya header dan kolom ketik tidak terdorong
+// Performa: jeda animasi latar saat ada interaksi; kalau HP tetap lambat, matikan blur dan animasi latar (mode lite)
+(() => { const R = document.documentElement; let t;
+  const still = () => { R.classList.add('still'); clearTimeout(t); t = setTimeout(() => R.classList.remove('still'), 900); };
+  ['pointerdown', 'keydown', 'input', 'scroll'].forEach((e) => addEventListener(e, still, { passive: true, capture: true }));
+  document.addEventListener('visibilitychange', () => R.classList.toggle('still', document.hidden));
+  setTimeout(() => { if (R.dataset.theme !== 'kaca' || document.hidden) return;
+    let n = 0, t0 = 0; const tick = (ts) => { if (!t0) t0 = ts; n++; if (ts - t0 < 1200) requestAnimationFrame(tick); else if ((ts - t0) / n > 28) R.classList.add('lite'); };
+    requestAnimationFrame(tick); }, 1500);
+})();
 (() => { const vv = window.visualViewport; if (!vv) return;
   const fit = () => { document.body.style.height = vv.height + 'px'; document.body.classList.toggle('kb', vv.height < 560); window.scrollTo(0, 0); };
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); })();
