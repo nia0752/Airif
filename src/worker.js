@@ -278,6 +278,156 @@ async function makeImage(prompt, owner, ip, d) {
   }
 }
 
+// ================================================================
+// DOWNLOAD HANDLER (.dl & natural language) — via Cobalt
+// ================================================================
+const _DL_HOSTS = [
+  'youtube.com','youtu.be','tiktok.com','instagram.com','twitter.com','x.com',
+  'reddit.com','redd.it','soundcloud.com','vimeo.com','pinterest.com',
+  'facebook.com','fb.watch','dailymotion.com','twitch.tv','bilibili.com',
+  'streamable.com','snapchat.com','tumblr.com','vk.com','rutube.ru',
+  'bsky.app','loom.com','ok.ru','newgrounds.com'
+];
+const _DL_INTENT = /\b(unduh|download|dl|simpan|save|ambil|get)\b/i;
+const _DL_MEDIA_WORD = /\b(video|vidio|audio|mp3|mp4|lagu|music|foto|gambar|photo|image|media)\b/i;
+
+function _dlIsMediaHost(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return _DL_HOSTS.some(d => host === d || host.endsWith('.' + d));
+  } catch { return false; }
+}
+
+function _dlCleanUrl(raw) {
+  return String(raw || '').replace(/[.,;:!?)\]}>]+$/, '');
+}
+
+function _dlModeFromText(text) {
+  const t = String(text || '').toLowerCase();
+  if (/\b(mp3|audio|lagu|music|suara)\b/.test(t)) return 'audio';
+  return 'auto'; // cobalt default sudah video untuk link video, gambar untuk link gambar
+}
+
+// Deteksi niat download dari prompt. Balik { url, mode } atau null.
+function _dlDetectIntent(prompt) {
+  const trimmed = String(prompt || '').trim();
+
+  // 1) Perintah eksplisit: ".dl <url> [audio|video|auto]"
+  const m = trimmed.match(/^\.dl\s+(\S+)(?:\s+(audio|video|auto|mp3|mp4))?\s*$/i);
+  if (m) return { url: _dlCleanUrl(m[1]), mode: _dlModeFromText(m[2] || 'auto') };
+
+  // 2) Bahasa natural + URL
+  const urlMatch = trimmed.match(/(https?:\/\/[^\s]+)/i);
+  if (!urlMatch) return null;
+  const url = _dlCleanUrl(urlMatch[1]);
+  const mediaHost = _dlIsMediaHost(url);
+  const hasIntent = _DL_INTENT.test(trimmed);
+  const hasMedia = _DL_MEDIA_WORD.test(trimmed);
+  if (mediaHost && (hasIntent || hasMedia)) return { url, mode: _dlModeFromText(trimmed) };
+  if (hasIntent && hasMedia) return { url, mode: _dlModeFromText(trimmed) };
+
+  return null;
+}
+
+function _dlGuessType(filename) {
+  const ext = String(filename || '').split('.').pop().toLowerCase();
+  if (['jpg','jpeg','png','webp','gif','bmp','avif','heic'].includes(ext)) return 'image';
+  if (['mp3','ogg','opus','m4a','wav','flac','aac'].includes(ext)) return 'audio';
+  if (['mp4','webm','mkv','mov','m4v'].includes(ext)) return 'video';
+  return 'unknown';
+}
+
+function _dlFormatError(data, httpStatus) {
+  const code = (data && data.error && data.error.code) || '';
+  const map = {
+    'error.api.link.invalid': 'Tautan tidak valid. Pastikan link lengkap (termasuk parameter setelah tanda tanya).',
+    'error.api.link.unsupported': 'Situs itu belum didukung Cobalt.',
+    'error.api.link.missing': 'URL tidak terkirim ke Cobalt.',
+    'error.api.rate_exceeded': 'Cobalt batasi 20/menit. Tunggu 1 menit lalu coba lagi.',
+    'error.api.rate_limit': 'Rate limit Cobalt. Tunggu 1 menit.',
+    'error.api.auth.key.missing': 'Cobalt butuh API key. Tambahkan COBALT_API_KEY di Worker Secrets.',
+    'error.api.auth.key.invalid': 'API key Cobalt salah. Cek COBALT_API_KEY di Worker Secrets.',
+    'error.api.fetch.empty': 'Server sumber tidak mengirim data. Coba lagi.',
+    'error.api.fetch.critical': 'Server sumber menolak permintaan. Coba lagi beberapa menit.',
+    'error.api.fetch.rate': 'Server sumber membatasi akses. Coba lagi nanti.',
+    'error.api.fetch.timeout': 'Server sumber terlalu lama. Coba lagi.',
+    'error.api.content.video.unavailable': 'Video tidak tersedia (dihapus / privat / dibatasi).',
+    'error.api.content.video.age_restricted': 'Video dibatasi usia. Tidak bisa tanpa login.',
+    'error.api.content.video.geo_blocked': 'Video diblokir di region server Cobalt.',
+    'error.api.content.video.live': 'Live stream tidak bisa diunduh.',
+    'error.api.content.video.transcoding': 'Video perlu transcode. Coba kualitas lebih rendah atau mode audio.',
+    'error.api.youtube.login': 'YouTube minta login — Cobalt butuh cookies YouTube (konfigurasi tambahan).',
+    'error.api.youtube.age': 'YouTube minta verifikasi usia.',
+    'error.service.unsupported': 'Layanan tidak didukung Cobalt.',
+  };
+  if (code && map[code]) return map[code];
+  if (httpStatus === 429) return 'Rate limit Cobalt (20/menit). Tunggu 1 menit.';
+  if (httpStatus === 401 || httpStatus === 403) return 'Cobalt menolak auth. Cek COBALT_API_KEY di Worker Secrets.';
+  const msg = (data && data.error && data.error.message) || '';
+  return `Gagal mengunduh: ${code || msg || ('HTTP ' + (httpStatus || '?'))}`;
+}
+
+function _dlFormatMediaReply(data) {
+  const url = data.url || data.tunnel;
+  const filename = data.filename || 'media';
+  const type = _dlGuessType(filename);
+  const note = 'Tautan berlaku ~90 detik — segera unduh/simpan.';
+  if (type === 'image') {
+    return `Foto siap. ${note}\n\n![${filename}](${url})\n\n[Unduh foto](${url})`;
+  }
+  if (type === 'audio') {
+    return `Audio siap. ${note}\n\n${filename}\n${url}`;
+  }
+  if (type === 'video') {
+    return `Video siap. ${note}\n\n${filename}\n${url}`;
+  }
+  return `Media siap. ${note}\n\n${filename}\n${url}`;
+}
+
+async function _dlHandle(url, mode) {
+  const base = (ENV.COBALT_API_URL || '').replace(/\/$/, '');
+  if (!base) return json(200, { reply: 'COBALT_API_URL belum diset di Worker Secrets.' });
+
+  const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+  if (ENV.COBALT_API_KEY) headers['Authorization'] = `Api-Key ${ENV.COBALT_API_KEY}`;
+
+  let res;
+  try {
+    res = await fetch(base + '/', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url, downloadMode: mode || 'auto' }),
+    });
+  } catch (e) {
+    return json(200, { reply: `Tidak bisa menghubungi Cobalt. Instance mungkin tidur (Railway free) — coba lagi 30–60 detik.\n\nDetail: ${e.message}` });
+  }
+
+  let data;
+  try { data = await res.json(); }
+  catch { return json(200, { reply: `Respons Cobalt tidak valid (HTTP ${res.status}).` }); }
+
+  if (!res.ok || data.status === 'error') return json(200, { reply: _dlFormatError(data, res.status) });
+
+  if (data.status === 'tunnel' || data.status === 'redirect') {
+    return json(200, { reply: _dlFormatMediaReply(data) });
+  }
+
+  if (data.status === 'local-processing') {
+    const tunnels = Array.isArray(data.tunnel) ? data.tunnel : [data.tunnel].filter(Boolean);
+    const list = tunnels.map((u, i) => `${i + 1}. ${u}`).join('\n');
+    return json(200, { reply: `Media perlu digabung dulu (audio & video terpisah). Unduh lalu gabung di HP/PC:\n\n${list}\n\nBerlaku ~90 detik.` });
+  }
+
+  if (data.status === 'picker') {
+    const items = Array.isArray(data.picker) ? data.picker : [];
+    if (!items.length) return json(200, { reply: 'Cobalt tidak mengembalikan item.' });
+    const list = items.map((it, i) => `${i + 1}. ${it.type || 'media'} — ${it.url}`).join('\n');
+    return json(200, { reply: `Ada ${items.length} media. Klik salah satu (berlaku ~90 detik):\n\n${list}` });
+  }
+
+  return json(200, { reply: `Status Cobalt tidak dikenal: ${data.status}` });
+}
+
 async function handler(event, ctx = {}) {
   const owner = isOwner(event) || !!ctx.keyId;   // ctx.keyId hanya diisi router setelah API key lolos, tidak bisa dipalsukan dari body
   const ip = ipOf(event);
@@ -308,6 +458,7 @@ async function handler(event, ctx = {}) {
 
   const images = Array.isArray(body.images) ? body.images : [];
   const prompt = String(body.prompt || '').slice(0, 100000);
+  if (!prompt && !images.length) return json(400, { error: 'Pesan kosong.' });
   if (!prompt && !images.length) return json(400, { error: 'Pesan kosong.' });
   if (images.length) {
     if (!auto && !m.vision) return json(400, { error: `${label(m)} belum bisa membaca gambar atau video. Pilih model lain.` });
