@@ -371,17 +371,20 @@ function _dlFormatMediaReply(data) {
   const url = data.url || data.tunnel;
   const filename = data.filename || 'media';
   const type = _dlGuessType(filename);
-  const note = 'Tautan berlaku ~90 detik — segera unduh/simpan.';
+  const note = 'Tautan berlaku ~90 detik — segera putar/unduh.';
+  const safeName = String(filename).replace(/[\[\]()]/g, '');
+  const dl = `\n\n[Unduh ${safeName}](${url})`;
+
   if (type === 'image') {
-    return `Foto siap. ${note}\n\n![${filename}](${url})\n\n[Unduh foto](${url})`;
+    return `Foto siap. ${note}\n\n![${safeName}](${url})${dl}`;
   }
   if (type === 'audio') {
-    return `Audio siap. ${note}\n\n${filename}\n${url}`;
+    return `Audio siap. ${note}\n\n<audio controls preload="metadata" src="${url}"></audio>\n${safeName}${dl}`;
   }
   if (type === 'video') {
-    return `Video siap. ${note}\n\n${filename}\n${url}`;
+    return `Video siap. ${note}\n\n<video controls playsinline preload="metadata" src="${url}"></video>\n${safeName}${dl}`;
   }
-  return `Media siap. ${note}\n\n${filename}\n${url}`;
+  return `Media siap. ${note}\n\n${safeName}\n${url}`;
 }
 
 async function _dlHandle(url, mode) {
