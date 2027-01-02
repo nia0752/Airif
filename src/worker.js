@@ -639,6 +639,48 @@ export default {
   async fetch(request, env) {
     init(env);
     const url = new URL(request.url);
+
+    // ===== Proxy media: atasi Range request untuk Cobalt tunnel =====
+    if (url.pathname === '/api/media') {
+      const target = url.searchParams.get('url');
+      if (!target) return new Response('url kosong', { status: 400 });
+
+      const upstream = await fetch(target);
+      if (!upstream.ok) return new Response('Gagal ambil media', { status: upstream.status });
+
+      const ct = upstream.headers.get('content-type') || 'application/octet-stream';
+      const buf = await upstream.arrayBuffer();
+      const total = buf.byteLength;
+
+      const range = request.headers.get('range');
+      if (!range) {
+        return new Response(buf, {
+          status: 200,
+          headers: {
+            'Content-Type': ct,
+            'Content-Length': String(total),
+            'Accept-Ranges': 'bytes',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+      const m = /bytes=(\d*)-(\d*)/.exec(range);
+      const start = m && m[1] ? parseInt(m[1], 10) : 0;
+      const end = m && m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
+      const chunk = buf.slice(start, end + 1);
+
+      return new Response(chunk, {
+        status: 206,
+        headers: {
+          'Content-Type': ct,
+          'Content-Length': String(chunk.byteLength),
+          'Content-Range': `bytes ${start}-${end}/${total}`,
+          'Accept-Ranges': 'bytes',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
     if (url.pathname === '/api/k' && request.method === 'POST') return keysApi(request, env);
     if (url.pathname === '/v1/models' || url.pathname === '/v1/chat/completions') return openaiApi(request, url);
     if (url.pathname === '/api/chat') {
