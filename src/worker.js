@@ -523,14 +523,6 @@ async function handler(event, ctx = {}) {
       }
     }
   }
-  const countUse = async () => {
-    if (owner) return;
-    try {
-      await store.setJSON(`${d}/${ip}`, used + 1);
-      await store.setJSON(`${d}/_all`, (await count(store, `${d}/_all`)) + 1);
-    } catch (e) { console.error('hitung gagal:', e.message); }
-  };
-  const meta = { used: owner ? null : used + 1, limit: owner ? null : DAILY };
 
     const countUse = async () => {
     if (owner) return;
