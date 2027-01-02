@@ -750,147 +750,192 @@ const noMd = (t) => text_(t).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\s
 function specCard(s) {
   const t = s.type;
     if (t === 'gallery') {
-    const wrap = document.createElement('div');
-    wrap.className = 'gal-grid';
-    const cats = [['foto', 'Galeri Foto'], ['video', 'Galeri Video'], ['audio', 'Galeri Audio']];
-    const items = {
-      foto: Array.isArray(s.foto) ? s.foto : [],
-      video: Array.isArray(s.video) ? s.video : [],
-      audio: Array.isArray(s.audio) ? s.audio : [],
-    };
-    const idx = { foto: 0, video: 0, audio: 0 };
-    const cards = {};
-    const esc = (x) => String(x || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-    const parseCaption = (raw) => {
-      const r = String(raw || '');
-      const tags = r.match(/#[a-zA-Z0-9_]+/g) || [];
-      const main = r.replace(/#[a-zA-Z0-9_]+/g, '').replace(/\s+/g, ' ').trim();
-      return { main: main || 'Media TikTok', tags: tags.join(' ') };
-    };
-    const safeFile = (txt, ext, n) => {
-      const base = String(txt || '').replace(/[^a-zA-Z0-9\s-]/g, '').trim().split(/\s+/).slice(0, 4).join('-').toLowerCase() || 'tiktok-media';
-      return `${base}-${n}.${ext || 'bin'}`;
-    };
+  const wrap = document.createElement('div');
+  wrap.className = 'gal-grid';
+  const cats = [['foto', 'Galeri Foto'], ['video', 'Galeri Video'], ['audio', 'Galeri Audio']];
+  const items = {
+    foto: Array.isArray(s.foto) ? s.foto : [],
+    video: Array.isArray(s.video) ? s.video : [],
+    audio: Array.isArray(s.audio) ? s.audio : [],
+  };
+  const buildSlides = (arr, kind) => {
+    const out = [];
+    arr.forEach((it, i) => {
+      out.push({ type: kind, url: it.url, caption: it.caption || '', ext: it.ext, origIdx: i });
+      if (it.audio && it.audio.url) {
+        out.push({ type: 'audio', url: it.audio.url, caption: it.caption || '', ext: it.audio.ext || 'mp3', attached: true, origIdx: i });
+      }
+    });
+    return out;
+  };
+  const slides = {
+    foto: buildSlides(items.foto, 'foto'),
+    video: buildSlides(items.video, 'video'),
+    audio: items.audio.map((it) => ({ type: 'audio', url: it.url, caption: it.caption || '', ext: it.ext || 'mp3' })),
+  };
 
-    const render = (k) => {
-      const card = cards[k];
-      const viewer = card.querySelector('.gal-viewer');
+  const nonEmpty = cats.filter(([k]) => slides[k].length > 0);
+  if (nonEmpty.length === 1) wrap.classList.add('gal-one');
+  if (nonEmpty.length === 2) wrap.classList.add('gal-two');
+
+  const idx = { foto: 0, video: 0, audio: 0 };
+  const stripLimit = { foto: 12, video: 12, audio: 12 };
+  const cards = {};
+  const esc = (x) => String(x || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const parseCaption = (raw) => {
+    const r = String(raw || '');
+    const tags = r.match(/#[a-zA-Z0-9_]+/g) || [];
+    const main = r.replace(/#[a-zA-Z0-9_]+/g, '').replace(/\s+/g, ' ').trim();
+    return { main: main || 'Media TikTok', tags: tags.join(' ') };
+  };
+  const safeFile = (txt, ext, n) => {
+    const base = String(txt || '').replace(/[^a-zA-Z0-9\s-]/g, '').trim().split(/\s+/).slice(0, 4).join('-').toLowerCase() || 'tiktok-media';
+    return `${base}-${n}.${ext || 'bin'}`;
+  };
+
+  const renderStrip = (k) => {
+    const card = cards[k];
+    const host = card.querySelector('.gal-strip');
+    const arr = slides[k];
+    host.innerHTML = '';
+    if (arr.length < 4) return;
+    const lim = stripLimit[k];
+    const show = arr.slice(0, lim);
+    show.forEach((_, j) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'gal-thumb' + (j === idx[k] ? ' active' : '');
+      b.textContent = String(j + 1);
+      b.onclick = () => { idx[k] = j; render(k); };
+      host.appendChild(b);
+    });
+    if (arr.length > lim) {
+      const m = document.createElement('button');
+      m.type = 'button';
+      m.className = 'gal-thumb more';
+      m.textContent = `+${arr.length - lim}`;
+      m.onclick = () => { stripLimit[k] = arr.length; renderStrip(k); };
+      host.appendChild(m);
+    }
+  };
+
+  const render = (k) => {
+    const card = cards[k];
+    const viewer = card.querySelector('.gal-viewer');
+    const cap = card.querySelector('.gal-cap');
+    const tags = card.querySelector('.gal-tags');
+    const more = card.querySelector('.gal-more');
+    const count = card.querySelector('.gal-count');
+    const arr = slides[k];
+    if (!arr.length) return;
+    const i = idx[k] % arr.length;
+    const it = arr[i];
+
+    let html = `<button type="button" class="gal-nav prev" data-k="${k}" data-d="-1">&#10094;</button>
+                <button type="button" class="gal-nav next" data-k="${k}" data-d="1">&#10095;</button>`;
+    if (it.type === 'foto') html += `<img src="${esc(it.url)}" alt="">`;
+    else if (it.type === 'video') html += `<video src="${esc(it.url)}" controls playsinline preload="metadata"></video>`;
+    else html += `<div class="gal-audio"><div class="ikon">🎵</div><audio src="${esc(it.url)}" controls preload="metadata"></audio></div>`;
+    viewer.innerHTML = html;
+
+    const p = parseCaption(it.caption || '');
+    cap.textContent = p.main;
+    tags.textContent = p.tags;
+    cap.classList.remove('open');
+    tags.classList.remove('show');
+    more.textContent = 'Baca Selengkapnya';
+    more.style.display = 'block';
+    requestAnimationFrame(() => {
+      if (cap.scrollHeight <= cap.clientHeight + 2 && !p.tags) more.style.display = 'none';
+    });
+    count.textContent = `${i + 1} / ${arr.length}`;
+    renderStrip(k);
+  };
+
+  nonEmpty.forEach(([k, label]) => {
+    const card = document.createElement('div');
+    card.className = 'gal-card';
+    const hasAudio = slides[k].some((x) => x.type === 'audio');
+    card.innerHTML = `
+      <h4>${label}${hasAudio ? ' <span class="gal-head-audio">· ada audio</span>' : ''}</h4>
+      <div class="gal-viewer"></div>
+      <p class="gal-cap"></p>
+      <div class="gal-tags"></div>
+      <button type="button" class="gal-more">Baca Selengkapnya</button>
+      <div class="gal-strip"></div>
+      <span class="gal-count">0 / 0</span>
+      <div class="gal-actions">
+        <button type="button" class="gal-btn single" data-act="single" data-k="${k}">⬇ Unduh File</button>
+        <button type="button" class="gal-btn zip" data-act="zip" data-k="${k}">📦 Unduh Semua (ZIP)</button>
+      </div>
+      <div class="gal-status"></div>`;
+    cards[k] = card;
+    wrap.appendChild(card);
+    render(k);
+  });
+
+  wrap.addEventListener('click', async (e) => {
+    const nav = e.target.closest('.gal-nav');
+    if (nav) {
+      const k = nav.dataset.k;
+      const arr = slides[k];
+      if (!arr.length) return;
+      idx[k] = (idx[k] + Number(nav.dataset.d) + arr.length) % arr.length;
+      render(k);
+      return;
+    }
+    const more = e.target.closest('.gal-more');
+    if (more) {
+      const card = more.closest('.gal-card');
       const cap = card.querySelector('.gal-cap');
       const tags = card.querySelector('.gal-tags');
-      const more = card.querySelector('.gal-more');
-      const count = card.querySelector('.gal-count');
-      const arr = items[k];
-      if (!arr.length) {
-        viewer.innerHTML = '<div class="gal-empty">Tidak ada media</div>';
-        cap.textContent = '';
-        tags.textContent = '';
-        more.style.display = 'none';
-        count.textContent = '0 / 0';
-        return;
-      }
-      const i = idx[k] % arr.length;
-      const it = arr[i];
-      let html = `<button type="button" class="gal-nav prev" data-k="${k}" data-d="-1">&#10094;</button>
-                  <button type="button" class="gal-nav next" data-k="${k}" data-d="1">&#10095;</button>`;
-      if (k === 'foto') html += `<img src="${esc(it.url)}" alt="">`;
-      else if (k === 'video') html += `<video src="${esc(it.url)}" controls playsinline preload="metadata"></video>`;
-      else html += `<div class="gal-audio"><div class="ikon">🎵</div><audio src="${esc(it.url)}" controls preload="metadata"></audio></div>`;
-      viewer.innerHTML = html;
-      const p = parseCaption(it.caption || '');
-      cap.textContent = p.main;
-      tags.textContent = p.tags;
-      cap.classList.remove('open');
-      tags.classList.remove('show');
-      more.textContent = 'Lihat Selengkapnya';
-      more.style.display = p.tags ? 'block' : 'none';
-      count.textContent = `${i + 1} / ${arr.length}`;
-    };
-
-    cats.forEach(([k, label]) => {
-      const card = document.createElement('div');
-      card.className = 'gal-card';
-      card.innerHTML = `
-        <h4>${label}</h4>
-        <div class="gal-viewer"></div>
-        <p class="gal-cap"></p>
-        <div class="gal-tags"></div>
-        <button type="button" class="gal-more">Lihat Selengkapnya</button>
-        <span class="gal-count">0 / 0</span>
-        <div class="gal-actions">
-          <button type="button" class="gal-btn single" data-act="single" data-k="${k}">⬇ Unduh File</button>
-          <button type="button" class="gal-btn zip" data-act="zip" data-k="${k}">📦 Unduh Semua (ZIP)</button>
-        </div>
-        <div class="gal-status"></div>
-      `;
-      cards[k] = card;
-      wrap.appendChild(card);
-      render(k);
-    });
-
-    wrap.addEventListener('click', async (e) => {
-      const nav = e.target.closest('.gal-nav');
-      if (nav) {
-        const k = nav.dataset.k;
-        const arr = items[k];
-        if (!arr.length) return;
-        idx[k] = (idx[k] + Number(nav.dataset.d) + arr.length) % arr.length;
-        render(k);
-        return;
-      }
-      const more = e.target.closest('.gal-more');
-      if (more) {
-        const card = more.closest('.gal-card');
-        const cap = card.querySelector('.gal-cap');
-        const tags = card.querySelector('.gal-tags');
-        const open = cap.classList.toggle('open');
-        tags.classList.toggle('show', open);
-        more.textContent = open ? 'Sembunyikan' : 'Lihat Selengkapnya';
-        return;
-      }
-      const btn = e.target.closest('.gal-btn');
-      if (btn) {
-        const k = btn.dataset.k;
-        const act = btn.dataset.act;
-        const arr = items[k];
-        const status = cards[k].querySelector('.gal-status');
-        if (!arr.length) return;
-        if (act === 'single') {
-          const it = arr[idx[k] % arr.length];
-          const ext = it.ext || (k === 'foto' ? 'jpg' : k === 'video' ? 'mp4' : 'mp3');
-          const name = safeFile(it.caption || k, ext, idx[k] + 1);
-          btn.disabled = true; status.textContent = 'Mengunduh...';
-          try {
+      const open = cap.classList.toggle('open');
+      tags.classList.toggle('show', open);
+      more.textContent = open ? 'Sembunyikan' : 'Baca Selengkapnya';
+      return;
+    }
+    const btn = e.target.closest('.gal-btn');
+    if (btn) {
+      const k = btn.dataset.k;
+      const act = btn.dataset.act;
+      const arr = slides[k];
+      const status = cards[k].querySelector('.gal-status');
+      if (!arr.length) return;
+      if (act === 'single') {
+        const it = arr[idx[k] % arr.length];
+        const ext = it.ext || (it.type === 'audio' ? 'mp3' : it.type === 'video' ? 'mp4' : 'jpg');
+        const name = safeFile(it.caption || k, ext, idx[k] + 1);
+        btn.disabled = true; status.textContent = 'Mengunduh...';
+        try {
+          const res = await fetch(it.url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          saveBlob(await res.blob(), name);
+          status.textContent = 'Berhasil diunduh';
+        } catch (err) { status.textContent = 'Gagal: ' + (err.message || 'CORS/expired'); }
+        finally { btn.disabled = false; }
+      } else if (act === 'zip') {
+        btn.disabled = true; status.textContent = 'Mengompresi...';
+        try {
+          await loadScript(LIB.zip);
+          const z = new JSZip();
+          for (let j = 0; j < arr.length; j++) {
+            const it = arr[j];
+            const ext = it.ext || (it.type === 'audio' ? 'mp3' : it.type === 'video' ? 'mp4' : 'jpg');
+            const name = safeFile(it.caption || k, ext, j + 1);
             const res = await fetch(it.url);
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            saveBlob(await res.blob(), name);
-            status.textContent = 'Berhasil diunduh';
-          } catch (err) {
-            status.textContent = 'Gagal: ' + (err.message || 'CORS/expired');
-          } finally { btn.disabled = false; }
-        } else if (act === 'zip') {
-          btn.disabled = true; status.textContent = 'Mengompresi...';
-          try {
-            await loadScript(LIB.zip);
-            const z = new JSZip();
-            for (let j = 0; j < arr.length; j++) {
-              const it = arr[j];
-              const ext = it.ext || (k === 'foto' ? 'jpg' : k === 'video' ? 'mp4' : 'mp3');
-              const name = safeFile(it.caption || k, ext, j + 1);
-              const res = await fetch(it.url);
-              if (!res.ok) throw new Error('HTTP ' + res.status);
-              z.file(name, await res.blob());
-            }
-            saveBlob(await z.generateAsync({ type: 'blob' }), `tiktok-${k}-semua.zip`);
-            status.textContent = 'ZIP selesai diunduh';
-          } catch (err) {
-            status.textContent = 'Gagal ZIP: ' + (err.message || 'CORS/expired');
-          } finally { btn.disabled = false; }
-        }
+            z.file(name, await res.blob());
+          }
+          saveBlob(await z.generateAsync({ type: 'blob' }), `tiktok-${k}-semua.zip`);
+          status.textContent = 'ZIP selesai diunduh';
+        } catch (err) { status.textContent = 'Gagal ZIP: ' + (err.message || 'CORS/expired'); }
+        finally { btn.disabled = false; }
       }
-    });
+    }
+  });
 
-    return wrap;
-  }
+  return wrap;
+}
   if (t === 'pptx') {
     const name = safeName(s.name, 'pptx'), slides = Array.isArray(s.slides) ? s.slides : [];
     if (!slides.length) throw new Error('kosong');
