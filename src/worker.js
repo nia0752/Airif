@@ -458,50 +458,7 @@ async function _dlHandle(url, mode) {
   return json(200, { reply: `Status Cobalt tidak dikenal: ${data.status}` });
 }
 
-// FUNGSI LAIN
-async function _dlHandle(url, mode) {
-  const base = (ENV.COBALT_API_URL || '').replace(/\/$/, '');
-  if (!base) return json(200, { reply: 'COBALT_API_URL belum diset di Worker Secrets.' });
 
-  const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
-  if (ENV.COBALT_API_KEY) headers['Authorization'] = `Api-Key ${ENV.COBALT_API_KEY}`;
-
-  let res;
-  try {
-    res = await fetch(base + '/', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ url, downloadMode: mode || 'auto' }),
-    });
-  } catch (e) {
-    return json(200, { reply: `Tidak bisa menghubungi Cobalt. Instance mungkin tidur (Railway free) — coba lagi 30–60 detik.\n\nDetail: ${e.message}` });
-  }
-
-  let data;
-  try { data = await res.json(); }
-  catch { return json(200, { reply: `Respons Cobalt tidak valid (HTTP ${res.status}).` }); }
-
-  if (!res.ok || data.status === 'error') return json(200, { reply: _dlFormatError(data, res.status) });
-
-  if (data.status === 'tunnel' || data.status === 'redirect') {
-    return json(200, { reply: _dlFormatMediaReply(data) });
-  }
-
-  if (data.status === 'local-processing') {
-    const tunnels = Array.isArray(data.tunnel) ? data.tunnel : [data.tunnel].filter(Boolean);
-    const list = tunnels.map((u, i) => `${i + 1}. ${u}`).join('\n');
-    return json(200, { reply: `Media perlu digabung dulu (audio & video terpisah). Unduh lalu gabung di HP/PC:\n\n${list}\n\nBerlaku ~90 detik.` });
-  }
-
-  if (data.status === 'picker') {
-    const items = Array.isArray(data.picker) ? data.picker : [];
-    if (!items.length) return json(200, { reply: 'Cobalt tidak mengembalikan item.' });
-    const list = items.map((it, i) => `${i + 1}. ${it.type || 'media'} — ${it.url}`).join('\n');
-    return json(200, { reply: `Ada ${items.length} media. Klik salah satu (berlaku ~90 detik):\n\n${list}` });
-  }
-
-  return json(200, { reply: `Status Cobalt tidak dikenal: ${data.status}` });
-}
 
 async function handler(event, ctx = {}) {
   const owner = isOwner(event) || !!ctx.keyId;   // ctx.keyId hanya diisi router setelah API key lolos, tidak bisa dipalsukan dari body
