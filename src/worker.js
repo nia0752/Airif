@@ -373,14 +373,27 @@ function _dlProxy(u) { return _DL_PROXY_BASE + encodeURIComponent(u); }
 function _dlSafeCaption(s) { return String(s || '').replace(/`/g, "'"); }
 
 function _dlGalleryReply(g) {
-  const spec = {
-    type: 'gallery',
-    name: g.name || 'TikTok',
-    foto: (g.foto || []).map(x => ({ url: x.url, caption: _dlSafeCaption(x.caption), ext: x.ext || 'jpg' })),
-    video: (g.video || []).map(x => ({ url: x.url, caption: _dlSafeCaption(x.caption), ext: x.ext || 'mp4' })),
-    audio: (g.audio || []).map(x => ({ url: x.url, caption: _dlSafeCaption(x.caption), ext: x.ext || 'mp3' })),
+  const ser = (x) => {
+    const o = { url: x.url, caption: _dlSafeCaption(x.caption), ext: x.ext || 'bin' };
+    if (x.audio) o.audio = { url: x.audio.url, caption: _dlSafeCaption(x.audio.caption), ext: x.audio.ext || 'mp3' };
+    return o;
   };
-  return 'Media siap. Tautan berlaku ~90 detik — segera putar/unduh.\n\n```airif-file\n' + JSON.stringify(spec) + '\n```';
+  const foto = (g.foto || []).map(ser);
+  const video = (g.video || []).map(ser);
+  const audio = (g.audio || []).map(ser);
+  const spec = { type: 'gallery', name: g.name || 'Media', foto, video, audio };
+
+  const parts = [];
+  if (video.length) {
+    const nA = video.filter((x) => x.audio).length;
+    parts.push(`${video.length} video` + (nA ? ` (${nA} audio terlampir)` : ''));
+  }
+  if (foto.length) parts.push(`${foto.length} foto`);
+  if (audio.length) parts.push(`${audio.length} audio`);
+  const sum = parts.length ? parts.join(', ') : 'tidak ada media';
+  const err = g.errors && g.errors.length ? `\nSebagian gagal: ${g.errors.join('; ')}` : '';
+
+  return `Media siap: ${sum}. Berlaku ~90 detik — segera putar/unduh.${err}\n\n\`\`\`airif-file\n${JSON.stringify(spec)}\n\`\`\``;
 }
 
 async function _dlCobaltPost(url, mode) {
@@ -397,26 +410,96 @@ async function _dlCobaltPost(url, mode) {
   return { res, data };
 }
 
-async function _dlHandle(url, mode) {
-  let out;
-  try { out = await _dlCobaltPost(url, mode); }
-  catch (e) { return json(200, { reply: `Tidak bisa menghubungi Cobalt. Instance mungkin tidur (Railway free) — coba lagi 30–60 detik.\n\nDetail: ${e.message}` }); }
-  const { res, data } = out;
+async function _dlHandle(urls, mode) {
+  if (!Array.isArray(urls)) urls = [urls];
+  const g = { name: 'Media', foto: [], video: [], audio: [], errors: [] };
 
-  if (!res.ok || data.status === 'error') return json(200, { reply: _dlFormatError(data, res.status) });
+  for (const url of urls) {
+    try {
+      const out = await _dlCobaltPost(url, mode);
+      const { res, data } = out;
 
-  if (data.status === 'picker') {
-    const items = Array.isArray(data.picker) ? data.picker : [];
-    if (!items.length) return json(200, { reply: 'Cobalt tidak mengembalikan item.' });
-    const g = { name: 'TikTok', foto: [], video: [], audio: [] };
-    items.forEach((it) => {
-      const p = _dlProxy(it.url);
-      const ext = it.type === 'photo' ? 'jpg' : 'mp4';
-      const entry = { url: p, caption: (data.filename || 'TikTok').replace(/\.[^.]+$/, ''), ext };
-      if (it.type === 'photo') g.foto.push(entry); else g.video.push(entry);
-    });
-    return json(200, { reply: _dlGalleryReply(g) });
+      if (!res.ok || data.status === 'error') {
+        g.errors.push(_dlFormatError(data, res.status));
+        continue;
+      }
+
+      if (data.status === 'picker') {
+        const items = Array.isArray(data.picker) ? data.picker : [];
+        if (!items.length) { g.errors.push('Cobalt tidak mengembalikan item.'); continue; }
+        const baseCaption = (data.filename || 'TikTok').replace(/\.[^.]+$/, '');
+        const photos = items.filter((x) => x.type === 'photo');
+        const videos = items.filter((x) => x.type === 'video');
+        const audios = items.filter((x) => x.type === 'audio');
+
+        let audioEntry = null;
+        if (photos.length) {
+          try {
+            const a = await _dlCobaltPost(url, 'audio');
+            if (a.res.ok && a.data.status !== 'error') {
+              const au = a.data.url || a.data.tunnel;
+              if (au) {
+                const afn = a.data.filename || 'audio.mp3';
+                const aext = (afn.split('.').pop() || 'mp3').toLowerCase();
+                audioEntry = { url: _dlProxy(au), caption: baseCaption, ext: aext };
+              }
+            }
+          } catch {}
+        }
+
+        photos.slice(0, 30).forEach((it, i) => {
+          const entry = { url: _dlProxy(it.url), caption: baseCaption, ext: 'jpg' };
+          if (i === 0 && audioEntry) entry.audio = audioEntry;
+          g.foto.push(entry);
+        });
+        if (photos.length > 30) g.errors.push(`slideshow dipotong: tampil 30 dari ${photos.length} foto`);
+        videos.forEach((it) => g.video.push({ url: _dlProxy(it.url), caption: baseCaption, ext: 'mp4' }));
+        audios.forEach((it) => g.audio.push({ url: _dlProxy(it.url), caption: baseCaption, ext: 'mp3' }));
+        if (audioEntry && !photos.length) g.audio.push(audioEntry);
+      }
+      else if (data.status === 'tunnel' || data.status === 'redirect') {
+        const src = data.url || data.tunnel;
+        const filename = data.filename || 'media';
+        const type = _dlGuessType(filename);
+        const ext = (filename.split('.').pop() || '').toLowerCase() ||
+                    (type === 'image' ? 'jpg' : type === 'audio' ? 'mp3' : 'mp4');
+        const baseCaption = filename.replace(/\.[^.]+$/, '');
+        const entry = { url: _dlProxy(src), caption: baseCaption, ext };
+
+        if (type === 'image') g.foto.push(entry);
+        else if (type === 'audio') g.audio.push(entry);
+        else {
+          try {
+            const a = await _dlCobaltPost(url, 'audio');
+            if (a.res.ok && a.data.status !== 'error') {
+              const au = a.data.url || a.data.tunnel;
+              if (au) {
+                const afn = a.data.filename || 'audio.mp3';
+                const aext = (afn.split('.').pop() || 'mp3').toLowerCase();
+                entry.audio = { url: _dlProxy(au), caption: baseCaption, ext: aext };
+              }
+            }
+          } catch {}
+          g.video.push(entry);
+        }
+      }
+      else if (data.status === 'local-processing') {
+        const tunnels = Array.isArray(data.tunnel) ? data.tunnel : [data.tunnel].filter(Boolean);
+        tunnels.forEach((t, i) => g.video.push({ url: _dlProxy(t), caption: 'video-' + (i + 1), ext: 'mp4' }));
+      }
+      else {
+        g.errors.push(`Status Cobalt tidak dikenal: ${data.status}`);
+      }
+    } catch (e) {
+      g.errors.push(e.message);
+    }
   }
+
+  if (!g.foto.length && !g.video.length && !g.audio.length) {
+    return json(200, { reply: g.errors.length ? `Gagal: ${g.errors.join('; ')}` : 'Tidak ada media.' });
+  }
+  return json(200, { reply: _dlGalleryReply(g) });
+}
 
   if (data.status === 'tunnel' || data.status === 'redirect') {
     const src = data.url || data.tunnel;
