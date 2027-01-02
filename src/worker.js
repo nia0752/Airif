@@ -501,48 +501,6 @@ async function _dlHandle(urls, mode) {
   return json(200, { reply: _dlGalleryReply(g) });
 }
 
-  if (data.status === 'tunnel' || data.status === 'redirect') {
-    const src = data.url || data.tunnel;
-    const filename = data.filename || 'media';
-    const type = _dlGuessType(filename);
-    const ext = (filename.split('.').pop() || '').toLowerCase() || (type === 'image' ? 'jpg' : type === 'audio' ? 'mp3' : 'mp4');
-    const entry = { url: _dlProxy(src), caption: filename.replace(/\.[^.]+$/, ''), ext };
-    const g = { name: 'TikTok', foto: [], video: [], audio: [] };
-    if (type === 'image') g.foto.push(entry);
-    else if (type === 'audio') g.audio.push(entry);
-    else g.video.push(entry);
-
-    // Untuk video, ambil audio terpisah lewat Cobalt (downloadMode: audio)
-    if (type === 'video') {
-      try {
-        const a = await _dlCobaltPost(url, 'audio');
-        if (a.res.ok && a.data.status !== 'error') {
-          const au = a.data.url || a.data.tunnel;
-          if (au) {
-            const afn = a.data.filename || 'audio.mp3';
-            const aext = (afn.split('.').pop() || '').toLowerCase() || 'mp3';
-            g.audio.push({ url: _dlProxy(au), caption: filename.replace(/\.[^.]+$/, ''), ext: aext });
-          }
-        }
-      } catch (e) { /* abaikan */ }
-    }
-    return json(200, { reply: _dlGalleryReply(g) });
-  }
-
-  if (data.status === 'local-processing') {
-    const tunnels = Array.isArray(data.tunnel) ? data.tunnel : [data.tunnel].filter(Boolean);
-    const g = { name: 'TikTok', foto: [], video: [], audio: [] };
-    tunnels.forEach((t, i) => {
-      g.video.push({ url: _dlProxy(t), caption: 'video-' + (i + 1), ext: 'mp4' });
-    });
-    return json(200, { reply: _dlGalleryReply(g) });
-  }
-
-  return json(200, { reply: `Status Cobalt tidak dikenal: ${data.status}` });
-}
-
-
-
 async function handler(event, ctx = {}) {
   const owner = isOwner(event) || !!ctx.keyId;   // ctx.keyId hanya diisi router setelah API key lolos, tidak bisa dipalsukan dari body
   const ip = ipOf(event);
