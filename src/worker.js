@@ -375,15 +375,11 @@ function _dlFormatMediaReply(data) {
   const safeName = String(filename).replace(/[\[\]()]/g, '');
   const dl = `\n\n[Unduh ${safeName}](${url})`;
 
-  if (type === 'image') {
-    return `Foto siap. ${note}\n\n![${safeName}](${url})${dl}`;
-  }
-  if (type === 'audio') {
-    return `Audio siap. ${note}\n\n<audio controls preload="metadata" src="${url}"></audio>\n${safeName}${dl}`;
-  }
-  if (type === 'video') {
-    return `Video siap. ${note}\n\n<video controls playsinline preload="metadata" src="${url}"></video>\n${safeName}${dl}`;
-  }
+  const proxyUrl = 'https://airif.aipintar.workers.dev/api/media?url=' + encodeURIComponent(url);
+
+  if (type === 'image') return `Foto siap. ${note}\n\n![${safeName}](${proxyUrl})${dl}`;
+  if (type === 'audio') return `Audio siap. ${note}\n\n<audio controls preload="metadata" src="${proxyUrl}"></audio>\n${safeName}${dl}`;
+  if (type === 'video') return `Video siap. ${note}\n\n<video controls playsinline preload="metadata" src="${proxyUrl}"></video>\n${safeName}${dl}`;
   return `Media siap. ${note}\n\n${safeName}\n${url}`;
 }
 
