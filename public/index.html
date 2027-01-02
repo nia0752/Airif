@@ -1348,7 +1348,8 @@ let ffP = null;
 function loadFF(onProg) {
   return ffP ||= (async () => {
     onProg('Memuat mesin video (sekali saja, sekitar 30 MB)...');
-    await loadScript('/ffmpeg/ffmpeg.js');
+    try { await loadScript('/ffmpeg/ffmpeg.js'); }
+    catch { await loadScript('@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js'); }
     const NS = window.FFmpegWASM || window.FFmpeg;
     if (!NS) throw new Error('pustaka FFmpeg tidak ditemukan');
     const ff = new (NS.FFmpeg || NS)();
