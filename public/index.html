@@ -774,6 +774,24 @@ function specCard(s) {
     audio: items.audio.map((it) => ({ type: 'audio', url: it.url, caption: it.caption || '', ext: it.ext || 'mp3' })),
   };
 
+        // Helper: ekstrak audio MP3 dari blob video pakai ffmpeg-wasm
+  const extractAudio = async (videoBlob, onProg) => {
+    const ff = await loadFF(onProg || (() => {}));
+    const ts = Date.now();
+    const inName = 'gal_' + ts + '.mp4';
+    const outName = 'gal_' + ts + '.mp3';
+    try {
+      await ff.writeFile(inName, new Uint8Array(await videoBlob.arrayBuffer()));
+      const code = await ff.exec(['-i', inName, '-vn', '-acodec', 'libmp3lame', '-b:a', '192k', '-y', outName]);
+      if (code) throw new Error('ffmpeg exit ' + code);
+      const data = await ff.readFile(outName);
+      return new Blob([data], { type: 'audio/mpeg' });
+    } finally {
+      await ff.deleteFile(inName).catch(() => {});
+      await ff.deleteFile(outName).catch(() => {});
+    }
+  };
+      
   const nonEmpty = cats.filter(([k]) => slides[k].length > 0);
   if (nonEmpty.length === 1) wrap.classList.add('gal-one');
   if (nonEmpty.length === 2) wrap.classList.add('gal-two');
@@ -835,7 +853,11 @@ function specCard(s) {
                 <button type="button" class="gal-nav next" data-k="${k}" data-d="1">&#10095;</button>`;
     if (it.type === 'foto') html += `<img src="${esc(it.url)}" alt="">`;
     else if (it.type === 'video') html += `<video src="${esc(it.url)}" controls playsinline preload="metadata"></video>`;
-    else html += `<div class="gal-audio"><div class="ikon">🎵</div><audio src="${esc(it.url)}" controls preload="metadata"></audio></div>`;
+   else if (it.attached) {
+  html += `<div class="gal-audio"><div class="ikon">🎵</div><div style="font-size:.75rem;color:var(--muted);padding:0 8px">Audio ekstrak dari video — klik "Unduh File" untuk simpan MP3</div></div>`;
+} else {
+  html += `<div class="gal-audio"><div class="ikon">🎵</div><audio src="${esc(it.url)}" controls preload="metadata"></audio></div>`;
+}
     viewer.innerHTML = html;
 
     const p = parseCaption(it.caption || '');
@@ -901,36 +923,71 @@ function specCard(s) {
       const arr = slides[k];
       const status = cards[k].querySelector('.gal-status');
       if (!arr.length) return;
-      if (act === 'single') {
-        const it = arr[idx[k] % arr.length];
-        const ext = it.ext || (it.type === 'audio' ? 'mp3' : it.type === 'video' ? 'mp4' : 'jpg');
-        const name = safeFile(it.caption || k, ext, idx[k] + 1);
-        btn.disabled = true; status.textContent = 'Mengunduh...';
-        try {
-          const res = await fetch(it.url);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          saveBlob(await res.blob(), name);
-          status.textContent = 'Berhasil diunduh';
-        } catch (err) { status.textContent = 'Gagal: ' + (err.message || 'CORS/expired'); }
-        finally { btn.disabled = false; }
-      } else if (act === 'zip') {
-        btn.disabled = true; status.textContent = 'Mengompresi...';
-        try {
-          await loadScript(LIB.zip);
-          const z = new JSZip();
-          for (let j = 0; j < arr.length; j++) {
-            const it = arr[j];
-            const ext = it.ext || (it.type === 'audio' ? 'mp3' : it.type === 'video' ? 'mp4' : 'jpg');
-            const name = safeFile(it.caption || k, ext, j + 1);
-            const res = await fetch(it.url);
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            z.file(name, await res.blob());
+if (act === 'single') {
+  const it = arr[idx[k] % arr.length];
+  const ext = it.ext || (it.type === 'audio' ? 'mp3' : it.type === 'video' ? 'mp4' : 'jpg');
+  const name = safeFile(it.caption || k, ext, idx[k] + 1);
+  btn.disabled = true;
+  try {
+    let blob;
+    if (it.type === 'audio' && it.attached) {
+      // Audio terlampir ke video: ekstrak dari video (Cobalt audio sering 0 byte)
+      const parent = arr.find((s) => s.type === 'video' && s.origIdx === it.origIdx);
+      if (!parent) throw new Error('video induk tidak ditemukan');
+      status.textContent = 'Mengunduh video...';
+      const vres = await fetch(parent.url);
+      if (!vres.ok) throw new Error('HTTP ' + vres.status);
+      const vblob = await vres.blob();
+      status.textContent = 'Mengekstrak audio...';
+      blob = await extractAudio(vblob, (t) => { status.textContent = t; });
+    } else {
+      status.textContent = 'Mengunduh...';
+      const res = await fetch(it.url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      blob = await res.blob();
+    }
+    saveBlob(blob, name);
+    status.textContent = 'Berhasil diunduh';
+  } catch (err) { status.textContent = 'Gagal: ' + (err.message || 'CORS/expired'); }
+  finally { btn.disabled = false; }
+} else if (act === 'zip') {
+  btn.disabled = true; status.textContent = 'Mengompresi...';
+  try {
+    await loadScript(LIB.zip);
+    const z = new JSZip();
+    for (let j = 0; j < arr.length; j++) {
+      const it = arr[j];
+      if (it.type === 'audio' && it.attached) continue;  // audio terlampir diurus oleh video induknya
+
+      const ext = it.ext || (it.type === 'audio' ? 'mp3' : it.type === 'video' ? 'mp4' : 'jpg');
+      const name = safeFile(it.caption || k, ext, j + 1);
+      status.textContent = `Mengunduh ${j + 1}/${arr.length}...`;
+      const res = await fetch(it.url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      z.file(name, blob);
+
+      // Kalau video punya audio terlampir → ekstrak dari blob, tambahkan juga ke ZIP
+      if (it.type === 'video') {
+        const hasAudio = arr.some((s) => s.type === 'audio' && s.attached && s.origIdx === it.origIdx);
+        if (hasAudio) {
+          try {
+            status.textContent = `Mengekstrak audio ${j + 1}...`;
+            const audioBlob = await extractAudio(blob);
+            const audioName = safeFile(it.caption || k, 'mp3', j + 1);
+            z.file(audioName, audioBlob);
+          } catch (err) {
+            console.error('extract audio gagal:', err);
+            // skip audio, video tetap masuk ZIP
           }
-          saveBlob(await z.generateAsync({ type: 'blob' }), `tiktok-${k}-semua.zip`);
-          status.textContent = 'ZIP selesai diunduh';
-        } catch (err) { status.textContent = 'Gagal ZIP: ' + (err.message || 'CORS/expired'); }
-        finally { btn.disabled = false; }
+        }
       }
+    }
+    saveBlob(await z.generateAsync({ type: 'blob' }), `tiktok-${k}-semua.zip`);
+    status.textContent = 'ZIP selesai diunduh';
+  } catch (err) { status.textContent = 'Gagal ZIP: ' + (err.message || 'CORS/expired'); }
+  finally { btn.disabled = false; }
+}
     }
   });
 
