@@ -418,6 +418,24 @@ button,a,summary,label{touch-action:manipulation;-webkit-tap-highlight-color:tra
 .gal-btn:disabled{background:#9ca3af;cursor:not-allowed;}
 .gal-empty{color:var(--muted);font-size:.78rem;text-align:center;padding:1rem 0;}
 .gal-status{font-size:.7rem;color:var(--muted);text-align:center;min-height:1em;}
+/* Layout adaptif: 1 kartu lebar penuh, 2 kartu 2 kolom */
+.gal-grid.gal-one { grid-template-columns: 1fr; }
+.gal-grid.gal-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Thumbnail strip untuk banyak slide */
+.gal-strip { display: flex; gap: 4px; overflow-x: auto; padding: 4px 0; margin: 2px 0; }
+.gal-thumb { min-width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: .72rem; font-weight: 600; padding: 0 6px; flex: none; }
+.gal-thumb.active { border-color: var(--accent); color: var(--accent); }
+.gal-thumb.more { background: var(--sunken); color: var(--muted); }
+.gal-head-audio { font-size: .68rem; color: var(--accent); font-weight: 600; }
+
+/* Mobile: satu kolom, viewer lebih tinggi, tombol nav lebih besar */
+@media (max-width: 640px) {
+  .gal-grid, .gal-grid.gal-two { grid-template-columns: 1fr; }
+  .gal-viewer { height: min(60vh, 320px); }
+  .gal-nav { width: 40px; height: 40px; font-size: 15px; }
+  .gal-actions { grid-template-columns: 1fr 1fr; }
+}
 </style>
 </head>
 <body>
