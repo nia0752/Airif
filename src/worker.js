@@ -459,7 +459,7 @@ async function handler(event, ctx = {}) {
   const images = Array.isArray(body.images) ? body.images : [];
   const prompt = String(body.prompt || '').slice(0, 100000);
   if (!prompt && !images.length) return json(400, { error: 'Pesan kosong.' });
-  if (!prompt && !images.length) return json(400, { error: 'Pesan kosong.' });
+ 
   if (images.length) {
     if (!auto && !m.vision) return json(400, { error: `${label(m)} belum bisa membaca gambar atau video. Pilih model lain.` });
     const bad = images.length > 10 || images.some((im) => !(im && /^image\/(jpeg|png|webp)$/.test(im.mime) && typeof im.data === 'string' && im.data.length < 2e6));
@@ -532,6 +532,33 @@ async function handler(event, ctx = {}) {
   };
   const meta = { used: owner ? null : used + 1, limit: owner ? null : DAILY };
 
+    const countUse = async () => {
+    if (owner) return;
+    try {
+      await store.setJSON(`${d}/${ip}`, used + 1);
+      await store.setJSON(`${d}/_all`, (await count(store, `${d}/_all`)) + 1);
+    } catch (e) { console.error('hitung gagal:', e.message); }
+  };
+  const meta = { used: owner ? null : used + 1, limit: owner ? null : DAILY };
+
+    // ===== Intercept perintah .dl / niat download ke Cobalt =====
+  const dlIntent = !images.length ? _dlDetectIntent(prompt) : null;
+  if (dlIntent) {
+    const r = await _dlHandle(dlIntent.url, dlIntent.mode);
+    await countUse();
+    if (body.stream) {
+      let reply = '';
+      try { reply = JSON.parse(r.body).reply || ''; } catch {}
+      const payload = `data: ${JSON.stringify({ done: true, reply, model: 'Cobalt', ...meta })}\n\n`;
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' },
+        body: payload,
+      };
+    }
+    return r;
+  }
+  
   if (body.stream) {
     const enc = new TextEncoder();
     return {
