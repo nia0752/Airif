@@ -391,6 +391,33 @@ button,a,summary,label{touch-action:manipulation;-webkit-tap-highlight-color:tra
 .tool-actions{display:flex;gap:.35rem;margin-top:.6rem;flex-wrap:wrap}
 .tool-actions button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--r-btn);padding:.35rem .85rem;font-size:.8rem;font-weight:600}
 @media (max-width:540px){#canvasPanel{width:100vw;border-left:none}}
+
+  /* ===== Galeri media (3 kartu, dari checkpoint_1) ===== */
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;width:100%;}
+.gal-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card,14px);padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.gal-card h4{margin:0;font-size:.92rem;text-align:center;color:var(--text);font-weight:600;}
+.gal-viewer{position:relative;width:100%;height:220px;background:#141820;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+.gal-viewer img,.gal-viewer video{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;}
+.gal-audio{width:85%;text-align:center;color:#fff;}
+.gal-audio .ikon{font-size:38px;margin-bottom:6px;}
+.gal-audio audio{width:100%;height:36px;}
+.gal-nav{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:none;background:rgba(255,255,255,.85);color:#111;font-size:13px;font-weight:700;cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:5;}
+.gal-nav:hover{background:#fff;}
+.gal-nav.prev{left:8px;}
+.gal-nav.next{right:8px;}
+.gal-cap{font-size:.8rem;color:var(--text);text-align:center;line-height:1.4;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.2em;}
+.gal-cap.open{-webkit-line-clamp:unset;}
+.gal-tags{font-size:.7rem;color:var(--accent);text-align:center;display:none;word-break:break-word;}
+.gal-tags.show{display:block;}
+.gal-more{background:none;border:none;color:var(--muted);font-size:.7rem;text-decoration:underline;cursor:pointer;padding:0;display:block;margin:0 auto;}
+.gal-count{display:inline-block;background:var(--sunken);color:var(--muted);font-size:.7rem;font-weight:600;padding:2px 10px;border-radius:999px;margin:0 auto;}
+.gal-actions{display:grid;grid-template-columns:1fr 1.2fr;gap:6px;}
+.gal-btn{border:none;border-radius:8px;padding:8px 10px;font-size:.76rem;font-weight:600;color:#fff;cursor:pointer;}
+.gal-btn.single{background:#16a34a;}
+.gal-btn.zip{background:#2563eb;}
+.gal-btn:disabled{background:#9ca3af;cursor:not-allowed;}
+.gal-empty{color:var(--muted);font-size:.78rem;text-align:center;padding:1rem 0;}
+.gal-status{font-size:.7rem;color:var(--muted);text-align:center;min-height:1em;}
 </style>
 </head>
 <body>
@@ -704,6 +731,148 @@ const noMd = (t) => text_(t).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\s
 
 function specCard(s) {
   const t = s.type;
+    if (t === 'gallery') {
+    const wrap = document.createElement('div');
+    wrap.className = 'gal-grid';
+    const cats = [['foto', 'Galeri Foto'], ['video', 'Galeri Video'], ['audio', 'Galeri Audio']];
+    const items = {
+      foto: Array.isArray(s.foto) ? s.foto : [],
+      video: Array.isArray(s.video) ? s.video : [],
+      audio: Array.isArray(s.audio) ? s.audio : [],
+    };
+    const idx = { foto: 0, video: 0, audio: 0 };
+    const cards = {};
+    const esc = (x) => String(x || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const parseCaption = (raw) => {
+      const r = String(raw || '');
+      const tags = r.match(/#[a-zA-Z0-9_]+/g) || [];
+      const main = r.replace(/#[a-zA-Z0-9_]+/g, '').replace(/\s+/g, ' ').trim();
+      return { main: main || 'Media TikTok', tags: tags.join(' ') };
+    };
+    const safeFile = (txt, ext, n) => {
+      const base = String(txt || '').replace(/[^a-zA-Z0-9\s-]/g, '').trim().split(/\s+/).slice(0, 4).join('-').toLowerCase() || 'tiktok-media';
+      return `${base}-${n}.${ext || 'bin'}`;
+    };
+
+    const render = (k) => {
+      const card = cards[k];
+      const viewer = card.querySelector('.gal-viewer');
+      const cap = card.querySelector('.gal-cap');
+      const tags = card.querySelector('.gal-tags');
+      const more = card.querySelector('.gal-more');
+      const count = card.querySelector('.gal-count');
+      const arr = items[k];
+      if (!arr.length) {
+        viewer.innerHTML = '<div class="gal-empty">Tidak ada media</div>';
+        cap.textContent = '';
+        tags.textContent = '';
+        more.style.display = 'none';
+        count.textContent = '0 / 0';
+        return;
+      }
+      const i = idx[k] % arr.length;
+      const it = arr[i];
+      let html = `<button type="button" class="gal-nav prev" data-k="${k}" data-d="-1">&#10094;</button>
+                  <button type="button" class="gal-nav next" data-k="${k}" data-d="1">&#10095;</button>`;
+      if (k === 'foto') html += `<img src="${esc(it.url)}" alt="">`;
+      else if (k === 'video') html += `<video src="${esc(it.url)}" controls playsinline preload="metadata"></video>`;
+      else html += `<div class="gal-audio"><div class="ikon">🎵</div><audio src="${esc(it.url)}" controls preload="metadata"></audio></div>`;
+      viewer.innerHTML = html;
+      const p = parseCaption(it.caption || '');
+      cap.textContent = p.main;
+      tags.textContent = p.tags;
+      cap.classList.remove('open');
+      tags.classList.remove('show');
+      more.textContent = 'Lihat Selengkapnya';
+      more.style.display = p.tags ? 'block' : 'none';
+      count.textContent = `${i + 1} / ${arr.length}`;
+    };
+
+    cats.forEach(([k, label]) => {
+      const card = document.createElement('div');
+      card.className = 'gal-card';
+      card.innerHTML = `
+        <h4>${label}</h4>
+        <div class="gal-viewer"></div>
+        <p class="gal-cap"></p>
+        <div class="gal-tags"></div>
+        <button type="button" class="gal-more">Lihat Selengkapnya</button>
+        <span class="gal-count">0 / 0</span>
+        <div class="gal-actions">
+          <button type="button" class="gal-btn single" data-act="single" data-k="${k}">⬇ Unduh File</button>
+          <button type="button" class="gal-btn zip" data-act="zip" data-k="${k}">📦 Unduh Semua (ZIP)</button>
+        </div>
+        <div class="gal-status"></div>
+      `;
+      cards[k] = card;
+      wrap.appendChild(card);
+      render(k);
+    });
+
+    wrap.addEventListener('click', async (e) => {
+      const nav = e.target.closest('.gal-nav');
+      if (nav) {
+        const k = nav.dataset.k;
+        const arr = items[k];
+        if (!arr.length) return;
+        idx[k] = (idx[k] + Number(nav.dataset.d) + arr.length) % arr.length;
+        render(k);
+        return;
+      }
+      const more = e.target.closest('.gal-more');
+      if (more) {
+        const card = more.closest('.gal-card');
+        const cap = card.querySelector('.gal-cap');
+        const tags = card.querySelector('.gal-tags');
+        const open = cap.classList.toggle('open');
+        tags.classList.toggle('show', open);
+        more.textContent = open ? 'Sembunyikan' : 'Lihat Selengkapnya';
+        return;
+      }
+      const btn = e.target.closest('.gal-btn');
+      if (btn) {
+        const k = btn.dataset.k;
+        const act = btn.dataset.act;
+        const arr = items[k];
+        const status = cards[k].querySelector('.gal-status');
+        if (!arr.length) return;
+        if (act === 'single') {
+          const it = arr[idx[k] % arr.length];
+          const ext = it.ext || (k === 'foto' ? 'jpg' : k === 'video' ? 'mp4' : 'mp3');
+          const name = safeFile(it.caption || k, ext, idx[k] + 1);
+          btn.disabled = true; status.textContent = 'Mengunduh...';
+          try {
+            const res = await fetch(it.url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            saveBlob(await res.blob(), name);
+            status.textContent = 'Berhasil diunduh';
+          } catch (err) {
+            status.textContent = 'Gagal: ' + (err.message || 'CORS/expired');
+          } finally { btn.disabled = false; }
+        } else if (act === 'zip') {
+          btn.disabled = true; status.textContent = 'Mengompresi...';
+          try {
+            await loadScript(LIB.zip);
+            const z = new JSZip();
+            for (let j = 0; j < arr.length; j++) {
+              const it = arr[j];
+              const ext = it.ext || (k === 'foto' ? 'jpg' : k === 'video' ? 'mp4' : 'mp3');
+              const name = safeFile(it.caption || k, ext, j + 1);
+              const res = await fetch(it.url);
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              z.file(name, await res.blob());
+            }
+            saveBlob(await z.generateAsync({ type: 'blob' }), `tiktok-${k}-semua.zip`);
+            status.textContent = 'ZIP selesai diunduh';
+          } catch (err) {
+            status.textContent = 'Gagal ZIP: ' + (err.message || 'CORS/expired');
+          } finally { btn.disabled = false; }
+        }
+      }
+    });
+
+    return wrap;
+  }
   if (t === 'pptx') {
     const name = safeName(s.name, 'pptx'), slides = Array.isArray(s.slides) ? s.slides : [];
     if (!slides.length) throw new Error('kosong');
